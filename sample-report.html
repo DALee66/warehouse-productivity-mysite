@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Производительность склада — за день</title>
   <style>
 
@@ -12,21 +12,39 @@
 }
 * { box-sizing: border-box; }
 body { margin:0; font:14px/1.35 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
-header { padding:12px 16px 8px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px 20px; align-items:flex-end; position:sticky; top:0; z-index:5; background:var(--bg); }
+header {
+  padding:12px 16px 8px; padding-top:max(12px, env(safe-area-inset-top));
+  border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px 20px;
+  align-items:flex-end; position:sticky; top:0; z-index:5; background:var(--bg);
+}
 h2.sec { font-size:16px; margin:16px 8px 8px; font-weight:700; }
 header h1 { font-size:18px; margin:0; font-weight:650; flex:1 1 220px; }
-.filters { display:flex; gap:12px; flex-wrap:wrap; }
+#top-nav { margin-left:auto; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+#top-nav a, #top-nav button {
+  color:#93c5fd; font-size:13px; text-decoration:none; padding:10px 12px;
+  border:1px solid #1e3a5f; border-radius:6px; background:#0f172a; cursor:pointer;
+  min-height:44px; display:inline-flex; align-items:center;
+}
+#user-pill {
+  font-size:12px; color:#86efac; background:#052e16; border:1px solid #14532d;
+  border-radius:999px; padding:6px 10px;
+}
+.filters { display:flex; gap:12px; flex-wrap:wrap; width:100%; }
+.filters > div { flex:1 1 140px; min-width:0; }
 label { display:block; font-size:11px; color:var(--muted); margin-bottom:4px; letter-spacing:.04em; text-transform:uppercase; }
-select { font:14px "Segoe UI", sans-serif; padding:7px 10px; min-width:160px; border:1px solid #2a3038; border-radius:6px; background:#161a20; color:var(--text); }
+select {
+  width:100%; font:16px "Segoe UI", sans-serif; padding:10px 12px; min-width:0;
+  min-height:44px; border:1px solid #2a3038; border-radius:6px; background:#161a20; color:var(--text);
+}
 .board.one { grid-template-columns:1fr; max-width:720px; }
 .cap { color:var(--muted); font-size:12px; margin:0; flex:1 1 100%; }
-main { padding:8px; }
+main { padding:8px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
 .board { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.dash { background:var(--panel); border:1px solid #15181c; overflow:hidden; display:flex; flex-direction:column; min-height:280px; }
+.dash { background:var(--panel); border:1px solid #15181c; overflow:hidden; display:flex; flex-direction:column; min-height:280px; border-radius:8px; }
 .dash h2 { margin:0; padding:10px 12px 8px; text-align:center; font-size:18px; font-weight:700; }
 .goal { background:var(--goal); color:#04150a; text-align:center; font-weight:800; letter-spacing:.08em; padding:6px 8px; font-size:15px; }
 .list { flex:1; padding:6px 0; }
-.row { display:grid; grid-template-columns: minmax(110px, 28%) 1fr 48px; gap:8px; align-items:center; padding:4px 10px; }
+.row { display:grid; grid-template-columns: minmax(90px, 28%) 1fr 48px; gap:8px; align-items:center; padding:4px 10px; }
 .name { font-size:13px; color:#c5ccd6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .track { height:18px; background:#0a0c0e; overflow:hidden; }
 .clip { height:100%; overflow:hidden; }
@@ -43,7 +61,7 @@ main { padding:8px; }
 .chip.tot { flex-basis:100%; }
 .empty { padding:48px 24px; color:var(--muted); }
 .muted { color:var(--muted); font-size:13px; margin:14px 4px 0; max-width:980px; }
-.wrap { overflow:auto; border:1px solid #15181c; }
+.wrap { overflow:auto; -webkit-overflow-scrolling:touch; border:1px solid #15181c; border-radius:8px; }
 table { border-collapse:collapse; min-width:920px; width:100%; background:var(--panel); }
 th, td { border-bottom:1px solid #1a1e24; padding:7px 8px; }
 thead th { font-size:12px; font-weight:700; text-align:center; }
@@ -76,26 +94,66 @@ tfoot td { background:#0c0e11; font-weight:700; }
 .card .n.later, td.n.later { color:#6b7280; font-weight:600; }
 td.n.low { color:var(--bad); }
 td.n.ok { color:var(--goal); }
-select.op-pick { min-width:170px; padding:4px 8px; font-size:13px; }
-td.n.fact { cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
-td.n.fact:hover { color:#fff; }
-.dlg { position:fixed; inset:0; background:#000a; z-index:30; display:flex; align-items:flex-start; justify-content:center; padding:36px 16px; }
+select.op-pick { min-width:0; width:100%; max-width:220px; padding:8px 10px; font-size:14px; min-height:40px; }
+td.n.fact, .fact {
+  cursor:pointer; text-decoration:underline; text-underline-offset:3px;
+}
+td.n.fact:hover, .fact:hover { color:#fff; }
+.pf-mobile { display:none; gap:10px; flex-direction:column; }
+.p-card {
+  background:var(--panel); border:1px solid #15181c; border-radius:10px; padding:12px;
+}
+.p-card .fio { font-size:15px; font-weight:700; margin:0 0 8px; }
+.p-card .meta { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.p-card .meta .cell {
+  background:#0c0e11; border:1px solid #1a1e24; border-radius:8px; padding:8px 10px;
+}
+.p-card .meta .cell.wide { grid-column:1 / -1; }
+.p-card .k { display:block; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
+.p-card .v { font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; }
+.p-card .v.low { color:var(--bad); }
+.p-card .v.ok { color:var(--goal); }
+.p-card .v.later { color:#6b7280; font-weight:600; }
+.dlg {
+  position:fixed; inset:0; background:#000a; z-index:30; display:flex;
+  align-items:flex-start; justify-content:center;
+  padding:max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+}
 .dlg[hidden] { display:none !important; }
-.dlg-card { background:#101214; border:1px solid #1c2026; border-radius:10px; max-width:980px; width:100%; max-height:82vh; overflow:auto; }
-.dlg-card header { position:sticky; top:0; display:flex; gap:12px; align-items:center; padding:12px 14px; border-bottom:1px solid #1c2026; }
+.dlg-card { background:#101214; border:1px solid #1c2026; border-radius:10px; max-width:980px; width:100%; max-height:88vh; overflow:auto; -webkit-overflow-scrolling:touch; }
+.dlg-card header { position:sticky; top:0; display:flex; gap:12px; align-items:center; padding:12px 14px; border-bottom:1px solid #1c2026; background:#101214; }
 .dlg-card h3 { margin:0; font-size:16px; flex:1; }
-.dlg-x { background:#1a1e24; color:var(--text); border:0; border-radius:6px; width:32px; height:32px; cursor:pointer; font-size:18px; }
+.dlg-x { background:#1a1e24; color:var(--text); border:0; border-radius:6px; width:40px; height:40px; cursor:pointer; font-size:18px; }
 .dlg-card .wrap { border:0; }
+
+@media (max-width:860px) {
+  .board { grid-template-columns:1fr; }
+  header h1 { font-size:16px; flex-basis:100%; }
+  #top-nav { margin-left:0; width:100%; }
+  #top-nav a, #top-nav button { flex:1 1 auto; justify-content:center; }
+  .dash { min-height:0; }
+  .prod { flex-direction:column; }
+  .prod b { min-width:0; justify-content:flex-start; font-size:24px; }
+  .row { grid-template-columns: minmax(72px, 34%) 1fr 44px; gap:6px; padding:6px 8px; }
+  .name { font-size:12px; }
+  .pf-desktop { display:none; }
+  .pf-mobile { display:flex; }
+  .dlg-card .pf { min-width:640px; }
+}
+
+@media (max-width:420px) {
+  .p-card .meta { grid-template-columns:1fr; }
+}
 
   </style>
 </head>
 <body>
 <header>
   <h1>Производительность склада — за день</h1>
-  <nav id="top-nav" style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-    <span id="user-pill" style="font-size:12px;color:#86efac;background:#052e16;border:1px solid #14532d;border-radius:999px;padding:4px 10px"></span>
-    <a id="settings-link" href="settings.html" style="display:none;color:#93c5fd;font-size:13px;text-decoration:none;padding:7px 10px;border:1px solid #1e3a5f;border-radius:6px;background:#0f172a">Настройки</a>
-    <button type="button" id="btn-logout" style="color:#93c5fd;font-size:13px;padding:7px 10px;border:1px solid #1e3a5f;border-radius:6px;background:#0f172a;cursor:pointer">Выйти</button>
+  <nav id="top-nav">
+    <span id="user-pill"></span>
+    <a id="settings-link" href="settings.html" style="display:none">Настройки</a>
+    <button type="button" id="btn-logout">Выйти</button>
   </nav>
   <div class="filters">
     <div>
@@ -1423,8 +1481,8 @@ function opName(op) {
 }
 
 function bindFacts() {
-  document.querySelectorAll("td.fact").forEach(td => {
-    td.addEventListener("click", () => openLines(td.dataset));
+  document.querySelectorAll(".fact").forEach(el => {
+    el.addEventListener("click", () => openLines(el.dataset));
   });
   const x = document.getElementById("dlg-x");
   const dlg = document.getElementById("dlg");
@@ -1520,7 +1578,8 @@ function render() {
   html += board.includes("dash") ? board : '<p class="empty">По этой операции за день цифр нет.</p>';
   html += '<h2 class="sec">План и факт по сотруднику</h2>';
   let shiftSum = 0, planSum = 0;
-  html += '<div class="wrap"><table class="pf"><thead><tr>';
+  let mobile = '<div class="pf-mobile">';
+  html += '<div class="wrap pf-desktop"><table class="pf"><thead><tr>';
   html += '<th class="fio">ФИО</th><th>Операция</th>';
   html += '<th>План на день, шт</th><th>План на час, шт</th>';
   html += '<th>Факт за последний час</th><th>Всего сделано</th>';
@@ -1539,22 +1598,38 @@ function render() {
         : planHourOf(p.wh, "otbor");
     }
     const pct = planDay ? Math.round(shift / planDay * 1000) / 10 : 0;
+    const factCls = shift < planDay ? " low" : " ok";
+    const pctCls = pct >= 100 ? " ok" : pct < 80 ? " low" : "";
+    const factAttrs = 'data-fio="' + esc(p.fio) +
+      '" data-wh="' + esc(p.wh || WH_KEY) + '" data-day="' + esc(p.day) + '" data-op="' + esc(op) + '"';
     shiftSum += shift;
     planSum += planDay;
     html += '<tr><td class="fio">' + p.fio + '</td><td>' + opSelect(p, op, true) + '</td>';
     html += '<td class="n">' + fmt(planDay) + '</td><td class="n">' + fmt(planHour) + '</td>';
     html += '<td class="n later">—</td>';
-    html += '<td class="n fact' + (shift < planDay ? " low" : " ok") + '" data-fio="' + esc(p.fio) +
-      '" data-wh="' + esc(p.wh || WH_KEY) + '" data-day="' + esc(p.day) + '" data-op="' + esc(op) + '">' +
-      fmt(shift) + "</td>";
-    html += '<td class="n pct' + (pct >= 100 ? " ok" : pct < 80 ? " low" : "") + '">' +
-      pct.toLocaleString("ru-RU") + "%</td></tr>";
+    html += '<td class="n fact' + factCls + '" ' + factAttrs + '>' + fmt(shift) + "</td>";
+    html += '<td class="n pct' + pctCls + '">' + pct.toLocaleString("ru-RU") + "%</td></tr>";
+    mobile += '<article class="p-card"><div class="fio">' + p.fio + '</div>';
+    mobile += '<div class="meta">';
+    mobile += '<div class="cell wide"><span class="k">Операция</span>' + opSelect(p, op, true) + '</div>';
+    mobile += '<div class="cell"><span class="k">План на день</span><span class="v">' + fmt(planDay) + '</span></div>';
+    mobile += '<div class="cell"><span class="k">План на час</span><span class="v">' + fmt(planHour) + '</span></div>';
+    mobile += '<div class="cell"><span class="k">Факт за час</span><span class="v later">—</span></div>';
+    mobile += '<div class="cell"><span class="k">Всего сделано</span><span class="v fact' + factCls + '" ' + factAttrs + '>' + fmt(shift) + '</span></div>';
+    mobile += '<div class="cell wide"><span class="k">Выполнение смены</span><span class="v' + pctCls + '">' + pct.toLocaleString("ru-RU") + '%</span></div>';
+    mobile += '</div></article>';
   }
   const pctAll = planSum ? Math.round(shiftSum / planSum * 1000) / 10 : 0;
   html += '</tbody><tfoot><tr><td class="fio">Итого</td><td></td>';
   html += '<td class="n">' + fmt(planSum) + '</td><td class="n"></td>';
   html += '<td class="n later">—</td><td class="n">' + fmt(shiftSum) + '</td>';
   html += '<td class="n pct">' + pctAll.toLocaleString("ru-RU") + "%</td></tr></tfoot></table></div>";
+  mobile += '<article class="p-card"><div class="fio">Итого</div><div class="meta">';
+  mobile += '<div class="cell"><span class="k">План на день</span><span class="v">' + fmt(planSum) + '</span></div>';
+  mobile += '<div class="cell"><span class="k">Всего сделано</span><span class="v">' + fmt(shiftSum) + '</span></div>';
+  mobile += '<div class="cell wide"><span class="k">Выполнение смены</span><span class="v">' + pctAll.toLocaleString("ru-RU") + '%</span></div>';
+  mobile += '</div></article></div>';
+  html += mobile;
   html += '<p class="muted">Всего сделано — факт за день к выгрузке, клик открывает документы. Отбор и отгрузка — 1С, упаковка и возврат — живой отчёт WA. Факт за час — когда будет лог.</p>';
   html += '<p class="muted">Дальше: от среднего Ромы — предварительный план, в отчёте рядом факт. Обновление каждые 30 минут за день. Накопительно по сотруднику — сколько товаров обработал.</p>';
   app.innerHTML = html;

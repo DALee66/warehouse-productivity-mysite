@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Вход — производительность склада</title>
   <style>
     :root {
@@ -11,9 +11,9 @@
     }
     * { box-sizing: border-box; }
     body {
-      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center;
       font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg);
-      padding:20px;
+      padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
     }
     .card {
       width:100%; max-width:400px; background:var(--panel); border:1px solid #15181c;
@@ -23,12 +23,14 @@
     .muted { color:var(--muted); font-size:13px; margin:0 0 18px; }
     label { display:block; font-size:11px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; margin:0 0 4px; }
     input {
-      width:100%; font:14px "Segoe UI", sans-serif; padding:10px 12px; margin-bottom:12px;
+      width:100%; font:16px "Segoe UI", sans-serif; padding:12px; margin-bottom:12px;
       border:1px solid #2a3038; border-radius:6px; background:#161a20; color:var(--text);
+      min-height:44px;
     }
     button {
-      width:100%; margin-top:6px; font:14px "Segoe UI", sans-serif; font-weight:600;
-      padding:10px 14px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer;
+      width:100%; margin-top:6px; font:16px "Segoe UI", sans-serif; font-weight:600;
+      padding:12px 14px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer;
+      min-height:48px;
     }
     button:hover { filter:brightness(1.08); }
     .err {
