@@ -216,7 +216,7 @@ main { padding:8px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
     <div id="dlg-body"></div>
   </div>
 </div>
-<script src="productivity-settings.js?v=20261201d"></script>
+<script src="productivity-settings.js?v=20261201e"></script>
 <script>
 if (!window.WhProductivitySettings.requireAuth('login.html')) {
   throw new Error('auth redirect');
@@ -245,10 +245,10 @@ const NORM = 80;
 const SHIFT_HOURS = 8;
 const PLAN_HOUR = 10;
 const PLAN_DAY = 80;
-const WH_KEY = 'ekb';
+const WH_KEY = 'all';
 const DEFAULT_WHO = 'all';
 const DEFAULT_DAY = '2026-10-21';
-const DEFAULT_OP = 'priem';
+const DEFAULT_OP = 'all';
 
 function normOf(wh, op) {
   if (window.WhProductivitySettings) {
