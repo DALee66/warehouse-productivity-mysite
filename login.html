@@ -1,8 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>Вход — производительность склада</title>
   <style>
     :root {
@@ -61,11 +62,11 @@
       <div><strong>user</strong> / user — только табло</div>
     </div>
   </div>
-  <script src="productivity-settings.js"></script>
+  <script src="productivity-settings.js?v=20261201c"></script>
   <script>
     const S = window.WhProductivitySettings;
     const params = new URLSearchParams(location.search);
-    let next = params.get('next') || 'sample-report.html';
+    let next = params.get('next') || 'sample-report.html?v=20261201c';
     if (next === 'settings.html' && S.isAuthenticated() && !S.isAdmin()) {
       next = 'sample-report.html';
     }

@@ -1,8 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>Производительность склада — за день</title>
   <style>
 
@@ -230,7 +231,7 @@ td.n.fact:hover, .fact:hover { color:#fff; }
     <div id="dlg-body"></div>
   </div>
 </div>
-<script src="productivity-settings.js"></script>
+<script src="productivity-settings.js?v=20261201c"></script>
 <script>
 if (!window.WhProductivitySettings.requireAuth('login.html')) {
   throw new Error('auth redirect');
@@ -1694,10 +1695,13 @@ render();
   const collapseBtn = document.getElementById("header-collapse");
   if (!header || !expandBtn || !collapseBtn) return;
   const mq = window.matchMedia("(max-width: 860px)");
-  let lastY = window.scrollY || 0;
+  let lastY = window.scrollY || document.documentElement.scrollTop || 0;
   let pinnedOpen = false;
 
   function mobile() { return mq.matches; }
+  function scrollY() {
+    return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+  }
 
   function setCollapsed(on) {
     if (!mobile()) {
@@ -1705,7 +1709,7 @@ render();
       expandBtn.setAttribute("aria-expanded", "true");
       return;
     }
-    header.classList.toggle("is-collapsed", on);
+    header.classList.toggle("is-collapsed", !!on);
     expandBtn.setAttribute("aria-expanded", on ? "false" : "true");
   }
 
@@ -1716,7 +1720,7 @@ render();
       return el.selectedOptions[0].textContent.trim();
     }).filter(Boolean);
     const el = document.getElementById("header-summary");
-    if (el) el.textContent = parts.join(" · ");
+    if (el) el.textContent = parts.join(" · ") || "Производительность склада";
   };
 
   expandBtn.addEventListener("click", () => {
@@ -1726,23 +1730,34 @@ render();
   collapseBtn.addEventListener("click", () => {
     pinnedOpen = false;
     setCollapsed(true);
+    window.scrollTo(0, Math.max(scrollY(), 1));
   });
 
-  window.addEventListener("scroll", () => {
+  function onScroll() {
     if (!mobile()) return;
-    const y = window.scrollY || 0;
-    const goingDown = y > lastY;
-    if (y < 24) {
-      pinnedOpen = false;
-      setCollapsed(false);
-    } else if (goingDown && y - lastY > 8 && !pinnedOpen) {
-      setCollapsed(true);
+    const y = scrollY();
+    if (y <= 8) {
+      // у самого верха не разворачиваем автоматически — только по кнопке
+      lastY = y;
+      return;
+    }
+    if (y > lastY + 4 && !pinnedOpen) setCollapsed(true);
+    if (y < lastY - 24 && pinnedOpen) {
+      // при заметном скролле вверх оставляем как есть; разворот только кнопкой
     }
     lastY = y;
-  }, { passive: true });
+  }
 
-  mq.addEventListener("change", () => setCollapsed(false));
+  window.addEventListener("scroll", onScroll, { passive: true });
+  document.addEventListener("touchmove", onScroll, { passive: true });
+  mq.addEventListener("change", () => {
+    pinnedOpen = false;
+    setCollapsed(mobile());
+  });
+
+  // На мобиле сразу компактная шапка — фильтры не занимают экран
   updateHeaderSummary();
+  setCollapsed(mobile());
 })();
 </script>
 </body>
