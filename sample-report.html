@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Производительность склада — за день</title>
+  <title>Производительность склада — светлая</title>
   <style>
 
 :root {
-  --bg:#f4f6f8; --panel:#ffffff; --line:#d8dee6; --muted:#5b6573;
+  --bg:#f7fafc; --panel:#ffffff; --line:#d8dee6; --muted:#5b6573;
   --text:#1a2332; --goal:#16a34a; --bad:#dc2626; --ok:#15803d; --chip:#2563eb;
   --soft:#eef2f7; --track:#e5eaf0; --nav:#eff6ff; --nav-border:#bfdbfe; --nav-text:#1d4ed8;
 }
@@ -233,7 +233,7 @@ if (!window.WhProductivitySettings.requireAuth('login.html')) {
   if (logoutBtn) {
     logoutBtn.onclick = () => {
       S.logout();
-      location.replace('login.html?next=sample-report.html');
+      location.replace(S.withAssetV('login.html') + '&next=' + encodeURIComponent(S.withAssetV('sample-report.html')));
     };
   }
   const params = new URLSearchParams(location.search);
