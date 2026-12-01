@@ -4,7 +4,7 @@
  * Роли: admin (табло + настройки), user (только табло).
  */
 (function (global) {
-  const ASSET_V = '20261201h';
+  const ASSET_V = '20261201i';
   const STORAGE_KEY = 'wh_productivity_settings_v2';
   const LEGACY_KEY = 'wh_productivity_settings_v1';
   const AUTH_KEY = 'wh_productivity_auth_v1';
@@ -36,11 +36,11 @@
 
   const PROCESSES = [
     { id: 'priem', name: 'Приёмка' },
-    { id: 'otbor_priem', name: 'Отбор с приёмки' },
-    { id: 'otbor_store', name: 'Отбор с хранения' },
+    { id: 'otbor', name: 'Отбор' },
     { id: 'place', name: 'Размещение' },
     { id: 'pack', name: 'Упаковка' },
     { id: 'ret_wa', name: 'Приёмка возвратов' },
+    { id: 'ship', name: 'Отгрузка' },
   ];
 
   const DEFAULTS = {
@@ -68,9 +68,15 @@
       }
       // legacy v1/v2 keys from previous board
       const legacyOtbor = Number(src.norms.otbor);
+      const legacyOtborPriem = Number(src.norms.otbor_priem);
+      const legacyOtborStore = Number(src.norms.otbor_store);
+      if (!Number(src.norms.otbor)) {
+        const merged = (Number.isFinite(legacyOtborPriem) ? legacyOtborPriem : 0)
+          + (Number.isFinite(legacyOtborStore) ? legacyOtborStore : 0);
+        if (merged > 0) norms.otbor = Math.round(merged);
+        else if (Number.isFinite(legacyOtbor) && legacyOtbor > 0) norms.otbor = Math.round(legacyOtbor);
+      }
       if (Number.isFinite(legacyOtbor) && legacyOtbor > 0) {
-        if (!Number(src.norms.otbor_priem)) norms.otbor_priem = Math.round(legacyOtbor);
-        if (!Number(src.norms.otbor_store)) norms.otbor_store = Math.round(legacyOtbor);
         if (!Number(src.norms.priem)) norms.priem = Math.round(legacyOtbor);
         if (!Number(src.norms.place)) norms.place = Math.round(legacyOtbor);
       }
