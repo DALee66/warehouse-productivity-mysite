@@ -63,14 +63,15 @@
       <div><strong>user</strong> / user — только табло</div>
     </div>
   </div>
-  <script src="productivity-settings.js?v=20261201f"></script>
+  <script src="productivity-settings.js?v=20261201g"></script>
   <script>
     const S = window.WhProductivitySettings;
     const params = new URLSearchParams(location.search);
-    let next = params.get('next') || 'sample-report.html?v=20261201f';
-    if (next === 'settings.html' && S.isAuthenticated() && !S.isAdmin()) {
+    let next = params.get('next') || 'sample-report.html';
+    if (next.indexOf('settings.html') === 0 && S.isAuthenticated() && !S.isAdmin()) {
       next = 'sample-report.html';
     }
+    next = S.withAssetV(next);
     if (S.isAuthenticated()) {
       location.replace(next);
     }
@@ -84,7 +85,8 @@
         return;
       }
       let dest = next;
-      if (dest === 'settings.html' && !S.isAdmin()) dest = 'sample-report.html';
+      if (dest.indexOf('settings.html') === 0 && !S.isAdmin()) dest = S.withAssetV('sample-report.html');
+      else dest = S.withAssetV(dest);
       location.replace(dest);
     });
   </script>

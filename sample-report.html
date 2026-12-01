@@ -175,7 +175,7 @@ main { padding:8px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
     <h1>Производительность склада — за день</h1>
     <nav id="top-nav">
       <span id="user-pill"></span>
-      <a id="settings-link" href="settings.html" style="display:none">Настройки</a>
+      <a id="settings-link" href="settings.html?v=20261201g" style="display:none">Настройки</a>
       <button type="button" id="btn-logout">Выйти</button>
     </nav>
     <div class="filters">
@@ -217,7 +217,7 @@ main { padding:8px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
     <div id="dlg-body"></div>
   </div>
 </div>
-<script src="productivity-settings.js?v=20261201f"></script>
+<script src="productivity-settings.js?v=20261201g"></script>
 <script>
 if (!window.WhProductivitySettings.requireAuth('login.html')) {
   throw new Error('auth redirect');

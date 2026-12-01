@@ -4,9 +4,22 @@
  * Роли: admin (табло + настройки), user (только табло).
  */
 (function (global) {
+  const ASSET_V = '20261201g';
   const STORAGE_KEY = 'wh_productivity_settings_v2';
   const LEGACY_KEY = 'wh_productivity_settings_v1';
   const AUTH_KEY = 'wh_productivity_auth_v1';
+
+  function withAssetV(url) {
+    const raw = String(url || 'sample-report.html');
+    const hashIdx = raw.indexOf('#');
+    const hash = hashIdx >= 0 ? raw.slice(hashIdx) : '';
+    const noHash = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+    const qIdx = noHash.indexOf('?');
+    const path = qIdx >= 0 ? noHash.slice(0, qIdx) : noHash;
+    const params = new URLSearchParams(qIdx >= 0 ? noHash.slice(qIdx + 1) : '');
+    params.set('v', ASSET_V);
+    return path + '?' + params.toString() + hash;
+  }
 
   const USERS = [
     { login: 'admin', password: 'admin', role: 'admin', name: 'Администратор' },
@@ -175,12 +188,13 @@
   function requireAuth(loginUrl, opts) {
     const options = opts || {};
     if (!isAuthenticated()) {
-      const next = encodeURIComponent(location.pathname.split('/').pop() || 'sample-report.html');
-      location.replace((loginUrl || 'login.html') + '?next=' + next);
+      const page = location.pathname.split('/').pop() || 'sample-report.html';
+      const next = encodeURIComponent(withAssetV(page));
+      location.replace(withAssetV(loginUrl || 'login.html') + '&next=' + next);
       return false;
     }
     if (options.adminOnly && !isAdmin()) {
-      location.replace('sample-report.html?denied=settings');
+      location.replace(withAssetV('sample-report.html?denied=settings'));
       return false;
     }
     return true;
@@ -191,12 +205,14 @@
   }
 
   global.WhProductivitySettings = {
+    ASSET_V,
     STORAGE_KEY,
     WAREHOUSES,
     PROCESSES,
     DEFAULTS,
     USERS: USERS.map(({ login, role, name }) => ({ login, role, name })),
     AUTH_USER: 'admin',
+    withAssetV,
     loadSettings,
     saveSettings,
     getWarehouse,
