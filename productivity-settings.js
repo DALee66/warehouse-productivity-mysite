@@ -4,7 +4,7 @@
  * Роли: admin (табло + настройки), user (только табло).
  */
 (function (global) {
-  const ASSET_V = '20261201j';
+  const ASSET_V = '20261201k';
   const STORAGE_KEY = 'wh_productivity_settings_v2';
   const LEGACY_KEY = 'wh_productivity_settings_v1';
   const AUTH_KEY = 'wh_productivity_auth_v1';

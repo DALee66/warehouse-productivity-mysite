@@ -310,7 +310,7 @@ select:focus {
     <h1>Производительность склада — за день</h1>
     <nav id="top-nav">
       <span id="user-pill"></span>
-      <a id="settings-link" href="settings.html?v=20261201j" style="display:none">Настройки</a>
+      <a id="settings-link" href="settings.html?v=20261201k" style="display:none">Настройки</a>
       <button type="button" id="btn-logout">Выйти</button>
     </nav>
     <div class="filters">
@@ -352,7 +352,7 @@ select:focus {
     <div id="dlg-body"></div>
   </div>
 </div>
-<script src="productivity-settings.js?v=20261201j"></script>
+<script src="productivity-settings.js?v=20261201k"></script>
 <script>
 if (!window.WhProductivitySettings.requireAuth('login.html')) {
   throw new Error('auth redirect');
@@ -1700,33 +1700,33 @@ async function openLines(ds) {
 
 
 // Отгрузка: каналы маркетплейсов (не сотрудники).
-// Источник: WA «Отгрузки» / «Поставки», статус «Сформирована успешно».
-// qty = сумма «Отправлений» (Ozon/Ozon 2) или «Заказов» (WB) по складу.
+// Источник: WA «Отгрузки» / «Поставки», 01.12.2026, статус «Сформирована успешно» (Ozon: carriage_status=formed / WB: done).
+// qty = сумма «Отправлений» (Ozon/Ozon 2) или «Заказов» (WB) по городу склада/поставки.
 const SHIP_CHANNELS = {
   ekb: [
-    { name: 'Ozon', qty: 117 },
-    { name: 'Ozon 2', qty: 32 },
-    { name: 'WB', qty: 153 }
+    { name: 'Ozon', qty: 575 },
+    { name: 'Ozon 2', qty: 65 },
+    { name: 'WB', qty: 76 }
   ],
   msk: [
-    { name: 'Ozon', qty: 94 },
-    { name: 'Ozon 2', qty: 41 },
-    { name: 'WB', qty: 128 }
+    { name: 'Ozon', qty: 213 },
+    { name: 'Ozon 2', qty: 0 },
+    { name: 'WB', qty: 0 }
   ],
   spb: [
-    { name: 'Ozon', qty: 88 },
-    { name: 'Ozon 2', qty: 27 },
-    { name: 'WB', qty: 106 }
+    { name: 'Ozon', qty: 0 },
+    { name: 'Ozon 2', qty: 0 },
+    { name: 'WB', qty: 0 }
   ],
   rst: [
-    { name: 'Ozon', qty: 55 },
-    { name: 'Ozon 2', qty: 18 },
-    { name: 'WB', qty: 69 }
+    { name: 'Ozon', qty: 0 },
+    { name: 'Ozon 2', qty: 0 },
+    { name: 'WB', qty: 0 }
   ],
   nsk: [
-    { name: 'Ozon', qty: 40 },
-    { name: 'Ozon 2', qty: 14 },
-    { name: 'WB', qty: 52 }
+    { name: 'Ozon', qty: 0 },
+    { name: 'Ozon 2', qty: 0 },
+    { name: 'WB', qty: 0 }
   ]
 };
 
