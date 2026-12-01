@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Производительность склада — за день</title>
+  <style>
+
+:root {
+  --bg:#07080a; --panel:#101214; --line:#1c2026; --muted:#8b93a1;
+  --text:#e8edf4; --goal:#21c45a; --bad:#e23b3b; --ok:#1aa34a; --chip:#1e4b8c;
+}
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.35 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
+header { padding:12px 16px 8px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px 20px; align-items:flex-end; position:sticky; top:0; z-index:5; background:var(--bg); }
+h2.sec { font-size:16px; margin:16px 8px 8px; font-weight:700; }
+header h1 { font-size:18px; margin:0; font-weight:650; flex:1 1 220px; }
+.filters { display:flex; gap:12px; flex-wrap:wrap; }
+label { display:block; font-size:11px; color:var(--muted); margin-bottom:4px; letter-spacing:.04em; text-transform:uppercase; }
+select { font:14px "Segoe UI", sans-serif; padding:7px 10px; min-width:160px; border:1px solid #2a3038; border-radius:6px; background:#161a20; color:var(--text); }
+.board.one { grid-template-columns:1fr; max-width:720px; }
+.cap { color:var(--muted); font-size:12px; margin:0; flex:1 1 100%; }
+main { padding:8px; }
+.board { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.dash { background:var(--panel); border:1px solid #15181c; overflow:hidden; display:flex; flex-direction:column; min-height:280px; }
+.dash h2 { margin:0; padding:10px 12px 8px; text-align:center; font-size:18px; font-weight:700; }
+.goal { background:var(--goal); color:#04150a; text-align:center; font-weight:800; letter-spacing:.08em; padding:6px 8px; font-size:15px; }
+.list { flex:1; padding:6px 0; }
+.row { display:grid; grid-template-columns: minmax(110px, 28%) 1fr 48px; gap:8px; align-items:center; padding:4px 10px; }
+.name { font-size:13px; color:#c5ccd6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.track { height:18px; background:#0a0c0e; overflow:hidden; }
+.clip { height:100%; overflow:hidden; }
+.grad { height:100%; background: linear-gradient(to right, #e53935 0%, #fb8c00 32%, #fdd835 55%, #9ccc65 78%, #43a047 100%); }
+.num { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; font-size:16px; }
+.num.low { color:var(--bad); }
+.prod { display:flex; align-items:stretch; }
+.prod span { flex:1; padding:10px 12px; font-size:16px; font-weight:700; display:flex; align-items:center; }
+.prod b { min-width:88px; display:flex; align-items:center; justify-content:flex-end; padding:10px 14px; font-size:28px; background:#050607; font-variant-numeric:tabular-nums; }
+.prod.ok span { background:var(--ok); color:#fff; }
+.prod.bad span { background:var(--bad); color:#fff; }
+.chips { display:flex; flex-wrap:wrap; }
+.chip { flex:1; min-width:40%; background:var(--chip); color:#d6e4ff; text-align:center; padding:7px 8px; font-size:13px; border:1px solid #0b1220; }
+.chip.tot { flex-basis:100%; }
+.empty { padding:48px 24px; color:var(--muted); }
+.muted { color:var(--muted); font-size:13px; margin:14px 4px 0; max-width:980px; }
+.wrap { overflow:auto; border:1px solid #15181c; }
+table { border-collapse:collapse; min-width:920px; width:100%; background:var(--panel); }
+th, td { border-bottom:1px solid #1a1e24; padding:7px 8px; }
+thead th { font-size:12px; font-weight:700; text-align:center; }
+thead th.op { background:#0e2a16; }
+thead th.zn { background:#1a140c; color:#cbb89a; }
+thead th.fio, tbody td.fio, tfoot td.fio {
+  position:sticky; left:0; z-index:1; text-align:left; min-width:160px; background:#101214;
+}
+thead th.fio { background:#0c0e11; z-index:2; }
+td.n { text-align:right; font-variant-numeric:tabular-nums; width:86px; vertical-align:bottom; }
+td.n .v { display:block; font-weight:700; }
+td.n .v.low { color:var(--bad); }
+td.zero { color:#4b5563; }
+tfoot td { background:#0c0e11; font-weight:700; }
+.pf { width:100%; min-width:1100px; }
+.pf th.grp { background:#0c0e11; text-align:center; font-size:12px; letter-spacing:.04em; }
+.pf td, .pf th { white-space:nowrap; }
+.pf td.opname { color:#c5ccd6; }
+.pf td.pct { font-weight:800; }
+.pf td.pct.low { color:var(--bad); }
+.pf td.pct.ok { color:var(--goal); }
+.pf td.later { color:#4b5563; font-weight:500; }
+.pf .barwrap { min-width:90px; }
+.cards { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
+.card { background:var(--panel); border:1px solid #15181c; padding:10px 14px; min-width:140px; }
+.card .k { display:block; font-size:11px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; }
+.card .n { font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; }
+.card .n.low { color:var(--bad); }
+.card .n.ok { color:var(--goal); }
+.card .n.later, td.n.later { color:#6b7280; font-weight:600; }
+td.n.low { color:var(--bad); }
+td.n.ok { color:var(--goal); }
+select.op-pick { min-width:170px; padding:4px 8px; font-size:13px; }
+td.n.fact { cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+td.n.fact:hover { color:#fff; }
+.dlg { position:fixed; inset:0; background:#000a; z-index:30; display:flex; align-items:flex-start; justify-content:center; padding:36px 16px; }
+.dlg[hidden] { display:none !important; }
+.dlg-card { background:#101214; border:1px solid #1c2026; border-radius:10px; max-width:980px; width:100%; max-height:82vh; overflow:auto; }
+.dlg-card header { position:sticky; top:0; display:flex; gap:12px; align-items:center; padding:12px 14px; border-bottom:1px solid #1c2026; }
+.dlg-card h3 { margin:0; font-size:16px; flex:1; }
+.dlg-x { background:#1a1e24; color:var(--text); border:0; border-radius:6px; width:32px; height:32px; cursor:pointer; font-size:18px; }
+.dlg-card .wrap { border:0; }
+
+  </style>
+</head>
+<body>
+<header>
+  <h1>Производительность склада — за день</h1>
+  <nav id="top-nav" style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <span id="user-pill" style="font-size:12px;color:#86efac;background:#052e16;border:1px solid #14532d;border-radius:999px;padding:4px 10px"></span>
+    <a id="settings-link" href="settings.html" style="display:none;color:#93c5fd;font-size:13px;text-decoration:none;padding:7px 10px;border:1px solid #1e3a5f;border-radius:6px;background:#0f172a">Настройки</a>
+    <button type="button" id="btn-logout" style="color:#93c5fd;font-size:13px;padding:7px 10px;border:1px solid #1e3a5f;border-radius:6px;background:#0f172a;cursor:pointer">Выйти</button>
+  </nav>
+  <div class="filters">
+    <div>
+      <label for="wh">Склад</label>
+      <select id="wh">
+        <option value="all">Все склады</option>
+        <option value="ekb">Екатеринбург</option>
+        <option value="msk">Москва</option>
+        <option value="spb">Санкт-Петербург</option>
+        <option value="rst">Ростов</option>
+        <option value="nsk">Новосибирск</option>
+      </select>
+    </div>
+    <div>
+      <label for="day">День</label>
+      <select id="day"></select>
+    </div>
+    <div>
+      <label for="op">Операция</label>
+      <select id="op"></select>
+    </div>
+    <div>
+      <label for="who">Сотрудник</label>
+      <select id="who"></select>
+    </div>
+  </div>
+  <p class="cap" id="cap">Сверху — операции за день. Ниже — план и факт по сотруднику. Норма на день и время отгрузки машины задаются в настройках (по каждому складу). Всего сделано — факт за день к моменту выгрузки.</p>
+</header>
+<main id="app"></main>
+<div id="dlg" class="dlg" hidden>
+  <div class="dlg-card">
+    <header>
+      <h3 id="dlg-title">Строки</h3>
+      <button type="button" class="dlg-x" id="dlg-x">×</button>
+    </header>
+    <div id="dlg-body"></div>
+  </div>
+</div>
+<script src="productivity-settings.js"></script>
+<script>
+if (!window.WhProductivitySettings.requireAuth('login.html')) {
+  throw new Error('auth redirect');
+}
+(function initAuthUi() {
+  const S = window.WhProductivitySettings;
+  const sess = S.getSession();
+  const pill = document.getElementById('user-pill');
+  if (pill && sess) pill.textContent = sess.login + ' · ' + sess.role;
+  const settingsLink = document.getElementById('settings-link');
+  if (settingsLink && S.isAdmin()) settingsLink.style.display = 'inline-block';
+  const logoutBtn = document.getElementById('btn-logout');
+  if (logoutBtn) {
+    logoutBtn.onclick = () => {
+      S.logout();
+      location.replace('login.html?next=sample-report.html');
+    };
+  }
+  const params = new URLSearchParams(location.search);
+  if (params.get('denied') === 'settings') {
+    const cap = document.getElementById('cap');
+    if (cap) cap.textContent = 'Настройки доступны только роли admin. Сейчас открыто табло.';
+  }
+})();
+const SHIFT_HOURS = 8;
+const WH_KEY = 'all';
+const DEFAULT_WHO = 'all';
+const DEFAULT_DAY = '2026-10-05';
+
+function normOf(wh, op) {
+  if (window.WhProductivitySettings) {
+    return WhProductivitySettings.normFor(wh, op || 'otbor');
+  }
+  return 80;
+}
+function shipByOf(wh) {
+  return window.WhProductivitySettings
+    ? WhProductivitySettings.shipByForWarehouse(wh)
+    : '18:00';
+}
+function planHourOf(wh, op) {
+  return Math.round((normOf(wh, op) / SHIFT_HOURS) * 10) / 10;
+}
+function updateCap() {
+  const wh = document.getElementById('wh').value;
+  const op = document.getElementById('op').value;
+  const el = document.getElementById('cap');
+  if (!el) return;
+  if (wh === 'all') {
+    el.textContent = 'Норма задаётся в Настройках по складу и процессу (отбор, упаковка, возвраты, отгрузка). У человека берётся норма его склада и выбранной операции.';
+  } else if (op === 'all') {
+    el.textContent = 'Склад выбран. Нормы по процессам — в Настройках. Время отгрузки машины: до ' + shipByOf(wh) + '.';
+  } else {
+    el.textContent = 'Склад и процесс выбраны. Норма на день: ' + normOf(wh, op) +
+      ' шт. Время отгрузки машины: до ' + shipByOf(wh) + '.';
+  }
+}
+const DAYS = ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10', '2026-10-11', '2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25', '2026-10-26'];
+const OPS = [
+  ['otbor', 'Отбор'],
+  ['pack', 'Упаковка'],
+  ['ret_wa', 'Приёмка возвратов'],
+  ['ship', 'Отгрузка']
+];
+const ZONES = [
+  ['ozon', 'Ozon'],
+  ['wb', 'WB'],
+  ['self', 'Самовывоз'],
+  ['ret_sup', 'Возврат поставщикам'],
+  ['tk', 'ТК'],
+  ['empty', 'Без зоны']
+];
+const PEOPLE = [
+    { fio: 'Аглетдинов Александр', day: '2026-10-01', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-01', wh: 'spb', otbor: 205, pack: 0, ret_wa: 0, ship: 17, ozon: 188, wb: 15, self: 0, ret_sup: 1, tk: 0, empty: 1 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-01', wh: 'msk', otbor: 210, pack: 197, ret_wa: 0, ship: 0, ozon: 104, wb: 16, self: 0, ret_sup: 0, tk: 0, empty: 90 },
+    { fio: 'Бландинский Роман', day: '2026-10-01', wh: 'spb', otbor: 64, pack: 78, ret_wa: 127, ship: 8, ozon: 49, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 11 },
+    { fio: 'Богданов Алексей', day: '2026-10-01', wh: 'spb', otbor: 0, pack: 151, ret_wa: 14, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-01', wh: 'ekb', otbor: 21, pack: 119, ret_wa: 0, ship: 0, ozon: 12, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Буянов Евгений', day: '2026-10-01', wh: 'ekb', otbor: 0, pack: 543, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-01', wh: 'rst', otbor: 4, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Воробьев Евгений', day: '2026-10-01', wh: 'msk', otbor: 232, pack: 0, ret_wa: 0, ship: 5, ozon: 119, wb: 7, self: 0, ret_sup: 0, tk: 0, empty: 106 },
+    { fio: 'Говорунов Максим', day: '2026-10-01', wh: 'rst', otbor: 253, pack: 0, ret_wa: 0, ship: 5, ozon: 219, wb: 34, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-01', wh: 'rst', otbor: 189, pack: 66, ret_wa: 0, ship: 19, ozon: 169, wb: 20, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ильина Надежда', day: '2026-10-01', wh: 'msk', otbor: 0, pack: 966, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-01', wh: 'msk', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-01', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-01', wh: 'msk', otbor: 0, pack: 143, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-01', wh: 'msk', otbor: 244, pack: 0, ret_wa: 0, ship: 2, ozon: 221, wb: 17, self: 0, ret_sup: 0, tk: 1, empty: 5 },
+    { fio: 'Киперку Александр', day: '2026-10-01', wh: 'rst', otbor: 33, pack: 141, ret_wa: 0, ship: 0, ozon: 17, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 11 },
+    { fio: 'Ковалева Галина', day: '2026-10-01', wh: 'rst', otbor: 12, pack: 0, ret_wa: 225, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 3, tk: 0, empty: 9 },
+    { fio: 'Кондратьев Максим', day: '2026-10-01', wh: 'ekb', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-01', wh: 'msk', otbor: 93, pack: 210, ret_wa: 0, ship: 0, ozon: 87, wb: 6, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-01', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-01', wh: 'msk', otbor: 0, pack: 0, ret_wa: 323, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-01', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-01', wh: 'msk', otbor: 117, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 92, tk: 0, empty: 25 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-01', wh: 'msk', otbor: 0, pack: 568, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-01', wh: 'ekb', otbor: 76, pack: 71, ret_wa: 25, ship: 0, ozon: 41, wb: 5, self: 3, ret_sup: 0, tk: 0, empty: 27 },
+    { fio: 'Преображенский Матвей', day: '2026-10-01', wh: 'msk', otbor: 62, pack: 68, ret_wa: 0, ship: 0, ozon: 59, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-01', wh: 'msk', otbor: 4, pack: 0, ret_wa: 0, ship: 0, ozon: 4, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ризванов Роберт', day: '2026-10-01', wh: 'ekb', otbor: 120, pack: 0, ret_wa: 0, ship: 0, ozon: 105, wb: 15, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-01', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-01', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стол Упаковки', day: '2026-10-01', wh: 'rst', otbor: 0, pack: 4, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-01', wh: 'msk', otbor: 250, pack: 0, ret_wa: 0, ship: 0, ozon: 218, wb: 32, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-01', wh: 'ekb', otbor: 188, pack: 0, ret_wa: 0, ship: 28, ozon: 164, wb: 21, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-01', wh: 'spb', otbor: 68, pack: 62, ret_wa: 105, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 68 },
+    { fio: 'Третьяков Алексей', day: '2026-10-01', wh: 'spb', otbor: 72, pack: 343, ret_wa: 0, ship: 0, ozon: 58, wb: 11, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-01', wh: 'ekb', otbor: 0, pack: 0, ret_wa: 25, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-01', wh: 'msk', otbor: 110, pack: 185, ret_wa: 0, ship: 0, ozon: 95, wb: 15, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-01', wh: 'msk', otbor: 271, pack: 0, ret_wa: 0, ship: 0, ozon: 251, wb: 19, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-01', wh: 'ekb', otbor: 344, pack: 186, ret_wa: 0, ship: 0, ozon: 298, wb: 43, self: 2, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Фурштатов Александр', day: '2026-10-01', wh: 'msk', otbor: 283, pack: 0, ret_wa: 0, ship: 0, ozon: 174, wb: 9, self: 0, ret_sup: 0, tk: 1, empty: 99 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-01', wh: 'spb', otbor: 187, pack: 0, ret_wa: 0, ship: 4, ozon: 174, wb: 8, self: 0, ret_sup: 2, tk: 0, empty: 3 },
+    { fio: 'Черненко Лилия', day: '2026-10-01', wh: 'rst', otbor: 28, pack: 436, ret_wa: 0, ship: 0, ozon: 22, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Шило Владислав', day: '2026-10-01', wh: 'msk', otbor: 51, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 0, self: 0, ret_sup: 41, tk: 0, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-01', wh: 'msk', otbor: 110, pack: 166, ret_wa: 0, ship: 15, ozon: 100, wb: 10, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-01', wh: 'msk', otbor: 58, pack: 0, ret_wa: 0, ship: 29, ozon: 46, wb: 12, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-02', wh: 'msk', otbor: 14, pack: 140, ret_wa: 67, ship: 0, ozon: 12, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Алиев Руслан', day: '2026-10-02', wh: 'spb', otbor: 16, pack: 0, ret_wa: 0, ship: 0, ozon: 13, wb: 2, self: 0, ret_sup: 1, tk: 0, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-02', wh: 'spb', otbor: 256, pack: 0, ret_wa: 0, ship: 10, ozon: 231, wb: 23, self: 0, ret_sup: 2, tk: 0, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-02', wh: 'spb', otbor: 74, pack: 126, ret_wa: 61, ship: 0, ozon: 13, wb: 1, self: 0, ret_sup: 6, tk: 0, empty: 54 },
+    { fio: 'Блинов Александр', day: '2026-10-02', wh: 'rst', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Богданов Алексей', day: '2026-10-02', wh: 'spb', otbor: 0, pack: 84, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-02', wh: 'ekb', otbor: 15, pack: 101, ret_wa: 5, ship: 0, ozon: 8, wb: 2, self: 1, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Буянов Евгений', day: '2026-10-02', wh: 'ekb', otbor: 40, pack: 0, ret_wa: 0, ship: 0, ozon: 33, wb: 7, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-02', wh: 'rst', otbor: 7, pack: 0, ret_wa: 0, ship: 1, ozon: 1, wb: 1, self: 1, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Волков Олег', day: '2026-10-02', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-02', wh: 'msk', otbor: 95, pack: 0, ret_wa: 0, ship: 26, ozon: 62, wb: 11, self: 0, ret_sup: 0, tk: 0, empty: 22 },
+    { fio: 'Говорунов Максим', day: '2026-10-02', wh: 'rst', otbor: 254, pack: 0, ret_wa: 0, ship: 8, ozon: 194, wb: 27, self: 0, ret_sup: 33, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-02', wh: 'rst', otbor: 158, pack: 0, ret_wa: 0, ship: 19, ozon: 136, wb: 19, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Железнякова Ирина', day: '2026-10-02', wh: 'ekb', otbor: 54, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 54, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-02', wh: 'msk', otbor: 47, pack: 370, ret_wa: 0, ship: 0, ozon: 42, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-02', wh: 'msk', otbor: 10, pack: 167, ret_wa: 0, ship: 0, ozon: 10, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-02', wh: 'msk', otbor: 330, pack: 0, ret_wa: 0, ship: 0, ozon: 190, wb: 26, self: 0, ret_sup: 0, tk: 0, empty: 114 },
+    { fio: 'Киперку Александр', day: '2026-10-02', wh: 'rst', otbor: 7, pack: 167, ret_wa: 0, ship: 0, ozon: 4, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-02', wh: 'rst', otbor: 62, pack: 49, ret_wa: 58, ship: 0, ozon: 27, wb: 8, self: 0, ret_sup: 0, tk: 0, empty: 27 },
+    { fio: 'Кольгина Ирина', day: '2026-10-02', wh: 'msk', otbor: 0, pack: 0, ret_wa: 385, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кондратьев Максим', day: '2026-10-02', wh: 'ekb', otbor: 107, pack: 0, ret_wa: 0, ship: 0, ozon: 86, wb: 7, self: 4, ret_sup: 0, tk: 0, empty: 10 },
+    { fio: 'Лазарев Евгений', day: '2026-10-02', wh: 'msk', otbor: 205, pack: 0, ret_wa: 0, ship: 15, ozon: 171, wb: 20, self: 0, ret_sup: 0, tk: 0, empty: 14 },
+    { fio: 'Лисицын Антон', day: '2026-10-02', wh: 'msk', otbor: 549, pack: 0, ret_wa: 0, ship: 6, ozon: 421, wb: 37, self: 1, ret_sup: 0, tk: 0, empty: 90 },
+    { fio: 'Ляпина Лариса', day: '2026-10-02', wh: 'msk', otbor: 0, pack: 1010, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-02', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-02', wh: 'rst', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-02', wh: 'msk', otbor: 60, pack: 0, ret_wa: 0, ship: 0, ozon: 30, wb: 2, self: 0, ret_sup: 12, tk: 0, empty: 16 },
+    { fio: 'Паршаков Игорь', day: '2026-10-02', wh: 'ekb', otbor: 40, pack: 136, ret_wa: 97, ship: 0, ozon: 7, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 31 },
+    { fio: 'Пахомов Станислав', day: '2026-10-02', wh: 'msk', otbor: 2, pack: 26, ret_wa: 181, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Пухов Денис', day: '2026-10-02', wh: 'msk', otbor: 305, pack: 73, ret_wa: 0, ship: 0, ozon: 279, wb: 26, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-02', wh: 'ekb', otbor: 0, pack: 500, ret_wa: 24, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ризванов Роберт', day: '2026-10-02', wh: 'ekb', otbor: 238, pack: 0, ret_wa: 0, ship: 0, ozon: 204, wb: 24, self: 0, ret_sup: 0, tk: 0, empty: 10 },
+    { fio: 'Семенов Виталий', day: '2026-10-02', wh: 'msk', otbor: 29, pack: 230, ret_wa: 0, ship: 0, ozon: 27, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-02', wh: 'msk', otbor: 17, pack: 324, ret_wa: 0, ship: 0, ozon: 13, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стол Упаковки', day: '2026-10-02', wh: 'rst', otbor: 0, pack: 80, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-02', wh: 'msk', otbor: 27, pack: 0, ret_wa: 0, ship: 0, ozon: 20, wb: 4, self: 2, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-02', wh: 'ekb', otbor: 147, pack: 0, ret_wa: 0, ship: 32, ozon: 108, wb: 32, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-02', wh: 'spb', otbor: 201, pack: 38, ret_wa: 82, ship: 17, ozon: 171, wb: 10, self: 0, ret_sup: 0, tk: 0, empty: 20 },
+    { fio: 'Третьяков Алексей', day: '2026-10-02', wh: 'spb', otbor: 58, pack: 324, ret_wa: 0, ship: 0, ozon: 16, wb: 1, self: 0, ret_sup: 41, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-02', wh: 'msk', otbor: 160, pack: 0, ret_wa: 0, ship: 0, ozon: 121, wb: 25, self: 0, ret_sup: 0, tk: 0, empty: 14 },
+    { fio: 'Фастова Александра', day: '2026-10-02', wh: 'rst', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-02', wh: 'ekb', otbor: 213, pack: 131, ret_wa: 0, ship: 0, ozon: 175, wb: 37, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-02', wh: 'msk', otbor: 229, pack: 0, ret_wa: 0, ship: 0, ozon: 63, wb: 12, self: 0, ret_sup: 0, tk: 1, empty: 153 },
+    { fio: 'Черненко Лилия', day: '2026-10-02', wh: 'rst', otbor: 76, pack: 382, ret_wa: 0, ship: 0, ozon: 60, wb: 16, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-02', wh: 'msk', otbor: 76, pack: 11, ret_wa: 0, ship: 0, ozon: 29, wb: 2, self: 2, ret_sup: 22, tk: 0, empty: 21 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-03', wh: 'spb', otbor: 54, pack: 261, ret_wa: 108, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 54 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-03', wh: 'msk', otbor: 123, pack: 54, ret_wa: 94, ship: 0, ozon: 31, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 91 },
+    { fio: 'Алиев Руслан', day: '2026-10-03', wh: 'spb', otbor: 156, pack: 0, ret_wa: 0, ship: 11, ozon: 131, wb: 24, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-03', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бердник Кирилл', day: '2026-10-03', wh: 'ekb', otbor: 0, pack: 118, ret_wa: 13, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Блинов Александр', day: '2026-10-03', wh: 'rst', otbor: 49, pack: 148, ret_wa: 0, ship: 0, ozon: 45, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Бокарев Михаил', day: '2026-10-03', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-03', wh: 'ekb', otbor: 28, pack: 56, ret_wa: 25, ship: 0, ozon: 20, wb: 8, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Волков Олег', day: '2026-10-03', wh: 'ekb', otbor: 324, pack: 1, ret_wa: 43, ship: 23, ozon: 287, wb: 35, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-03', wh: 'msk', otbor: 209, pack: 0, ret_wa: 0, ship: 16, ozon: 192, wb: 17, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Задиракина Ирина', day: '2026-10-03', wh: 'rst', otbor: 0, pack: 0, ret_wa: 319, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-03', wh: 'msk', otbor: 41, pack: 637, ret_wa: 0, ship: 0, ozon: 39, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-03', wh: 'msk', otbor: 52, pack: 115, ret_wa: 0, ship: 0, ozon: 42, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 8 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-03', wh: 'msk', otbor: 5, pack: 55, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-03', wh: 'msk', otbor: 20, pack: 0, ret_wa: 0, ship: 0, ozon: 14, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Карпенко Алексей', day: '2026-10-03', wh: 'rst', otbor: 287, pack: 0, ret_wa: 0, ship: 20, ozon: 229, wb: 53, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Кольгина Ирина', day: '2026-10-03', wh: 'msk', otbor: 4, pack: 0, ret_wa: 385, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Константинов Валерий', day: '2026-10-03', wh: 'spb', otbor: 141, pack: 56, ret_wa: 79, ship: 4, ozon: 118, wb: 14, self: 0, ret_sup: 0, tk: 0, empty: 9 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-03', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-03', wh: 'msk', otbor: 371, pack: 114, ret_wa: 0, ship: 3, ozon: 328, wb: 29, self: 1, ret_sup: 0, tk: 0, empty: 13 },
+    { fio: 'Лисицын Антон', day: '2026-10-03', wh: 'msk', otbor: 210, pack: 0, ret_wa: 0, ship: 8, ozon: 144, wb: 10, self: 0, ret_sup: 0, tk: 0, empty: 56 },
+    { fio: 'Максимов Станислав', day: '2026-10-03', wh: 'ekb', otbor: 101, pack: 0, ret_wa: 0, ship: 0, ozon: 79, wb: 18, self: 0, ret_sup: 0, tk: 1, empty: 3 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-03', wh: 'rst', otbor: 42, pack: 77, ret_wa: 0, ship: 0, ozon: 32, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Паршаков Игорь', day: '2026-10-03', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Пахомов Станислав', day: '2026-10-03', wh: 'msk', otbor: 0, pack: 53, ret_wa: 207, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-03', wh: 'msk', otbor: 17, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Романова Лариса', day: '2026-10-03', wh: 'ekb', otbor: 35, pack: 0, ret_wa: 180, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 35 },
+    { fio: 'Семенов Виталий', day: '2026-10-03', wh: 'msk', otbor: 61, pack: 148, ret_wa: 0, ship: 0, ozon: 57, wb: 3, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-03', wh: 'msk', otbor: 55, pack: 215, ret_wa: 0, ship: 0, ozon: 21, wb: 23, self: 0, ret_sup: 0, tk: 0, empty: 11 },
+    { fio: 'Серебров Никита', day: '2026-10-03', wh: 'ekb', otbor: 0, pack: 353, ret_wa: 95, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-03', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-03', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-03', wh: 'rst', otbor: 39, pack: 250, ret_wa: 0, ship: 0, ozon: 28, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 9 },
+    { fio: 'Фурштатов Александр', day: '2026-10-03', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-03', wh: 'msk', otbor: 147, pack: 0, ret_wa: 0, ship: 0, ozon: 90, wb: 15, self: 2, ret_sup: 0, tk: 0, empty: 40 },
+    { fio: 'Шпомерт Данил', day: '2026-10-03', wh: 'msk', otbor: 4, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-04', wh: 'spb', otbor: 69, pack: 42, ret_wa: 127, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 69 },
+    { fio: 'Алиев Руслан', day: '2026-10-04', wh: 'spb', otbor: 107, pack: 0, ret_wa: 0, ship: 4, ozon: 88, wb: 16, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-04', wh: 'msk', otbor: 24, pack: 150, ret_wa: 0, ship: 0, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 17 },
+    { fio: 'Блинов Александр', day: '2026-10-04', wh: 'rst', otbor: 33, pack: 34, ret_wa: 0, ship: 0, ozon: 26, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Бокарев Михаил', day: '2026-10-04', wh: 'ekb', otbor: 14, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 4, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-04', wh: 'ekb', otbor: 52, pack: 21, ret_wa: 75, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 52 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-04', wh: 'rst', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Волков Олег', day: '2026-10-04', wh: 'ekb', otbor: 45, pack: 0, ret_wa: 102, ship: 8, ozon: 38, wb: 4, self: 0, ret_sup: 0, tk: 1, empty: 2 },
+    { fio: 'Говорунов Максим', day: '2026-10-04', wh: 'rst', otbor: 8, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Железнякова Ирина', day: '2026-10-04', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 1, tk: 0, empty: 0 },
+    { fio: 'Задиракина Ирина', day: '2026-10-04', wh: 'rst', otbor: 37, pack: 0, ret_wa: 139, ship: 1, ozon: 29, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-04', wh: 'msk', otbor: 0, pack: 37, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-04', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карпенко Алексей', day: '2026-10-04', wh: 'rst', otbor: 53, pack: 0, ret_wa: 1, ship: 4, ozon: 48, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Кондратьев Максим', day: '2026-10-04', wh: 'ekb', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-04', wh: 'spb', otbor: 3, pack: 94, ret_wa: 147, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-04', wh: 'msk', otbor: 79, pack: 134, ret_wa: 0, ship: 0, ozon: 76, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-04', wh: 'msk', otbor: 71, pack: 0, ret_wa: 168, ship: 0, ozon: 66, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-04', wh: 'ekb', otbor: 91, pack: 0, ret_wa: 0, ship: 0, ozon: 61, wb: 16, self: 0, ret_sup: 0, tk: 0, empty: 14 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-04', wh: 'rst', otbor: 26, pack: 57, ret_wa: 0, ship: 0, ozon: 21, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-04', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-04', wh: 'ekb', otbor: 24, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 6, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-04', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 2, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-04', wh: 'ekb', otbor: 45, pack: 0, ret_wa: 69, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 45 },
+    { fio: 'Серебров Никита', day: '2026-10-04', wh: 'ekb', otbor: 8, pack: 21, ret_wa: 230, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 8 },
+    { fio: 'Стулов Евгений', day: '2026-10-04', wh: 'msk', otbor: 13, pack: 0, ret_wa: 0, ship: 0, ozon: 12, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-04', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Третьяков Алексей', day: '2026-10-04', wh: 'spb', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 16, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-04', wh: 'ekb', otbor: 0, pack: 124, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-04', wh: 'msk', otbor: 134, pack: 184, ret_wa: 0, ship: 0, ozon: 113, wb: 15, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-04', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 4, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-04', wh: 'rst', otbor: 33, pack: 209, ret_wa: 0, ship: 0, ozon: 25, wb: 6, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-04', wh: 'ekb', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-04', wh: 'msk', otbor: 162, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 143 },
+    { fio: 'Черненко Лилия', day: '2026-10-04', wh: 'rst', otbor: 18, pack: 0, ret_wa: 0, ship: 0, ozon: 16, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-04', wh: 'msk', otbor: 109, pack: 15, ret_wa: 0, ship: 0, ozon: 71, wb: 11, self: 0, ret_sup: 0, tk: 0, empty: 27 },
+    { fio: 'Ястребов Владислав', day: '2026-10-04', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 5, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-05', wh: 'spb', otbor: 0, pack: 89, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-05', wh: 'msk', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 22, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-05', wh: 'spb', otbor: 29, pack: 0, ret_wa: 0, ship: 0, ozon: 27, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-05', wh: 'msk', otbor: 655, pack: 0, ret_wa: 0, ship: 0, ozon: 603, wb: 45, self: 1, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Бландинский Роман', day: '2026-10-05', wh: 'spb', otbor: 173, pack: 42, ret_wa: 12, ship: 29, ozon: 164, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Богданов Алексей', day: '2026-10-05', wh: 'spb', otbor: 0, pack: 298, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-05', wh: 'ekb', otbor: 62, pack: 137, ret_wa: 0, ship: 0, ozon: 53, wb: 9, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-05', wh: 'rst', otbor: 28, pack: 0, ret_wa: 0, ship: 6, ozon: 18, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 9 },
+    { fio: 'Говорунов Максим', day: '2026-10-05', wh: 'rst', otbor: 90, pack: 103, ret_wa: 0, ship: 0, ozon: 72, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 14 },
+    { fio: 'Дроботова Наталья', day: '2026-10-05', wh: 'rst', otbor: 475, pack: 0, ret_wa: 0, ship: 26, ozon: 436, wb: 39, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Журавель Кирилл', day: '2026-10-05', wh: 'nsk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ильина Надежда', day: '2026-10-05', wh: 'msk', otbor: 0, pack: 571, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-05', wh: 'msk', otbor: 8, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-05', wh: 'msk', otbor: 0, pack: 156, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-05', wh: 'msk', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Киперку Александр', day: '2026-10-05', wh: 'rst', otbor: 0, pack: 195, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-05', wh: 'rst', otbor: 33, pack: 36, ret_wa: 129, ship: 0, ozon: 18, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 13 },
+    { fio: 'Кондратьев Максим', day: '2026-10-05', wh: 'ekb', otbor: 101, pack: 0, ret_wa: 0, ship: 0, ozon: 84, wb: 10, self: 4, ret_sup: 0, tk: 1, empty: 2 },
+    { fio: 'Константинов Валерий', day: '2026-10-05', wh: 'spb', otbor: 72, pack: 506, ret_wa: 163, ship: 1, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 71 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-05', wh: 'msk', otbor: 10, pack: 187, ret_wa: 0, ship: 0, ozon: 8, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кудрявцев Роман', day: '2026-10-05', wh: 'nsk', otbor: 0, pack: 0, ret_wa: 0, ship: 1, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-05', wh: 'msk', otbor: 39, pack: 0, ret_wa: 0, ship: 0, ozon: 36, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-05', wh: 'msk', otbor: 0, pack: 0, ret_wa: 304, ship: 1, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-05', wh: 'msk', otbor: 334, pack: 126, ret_wa: 0, ship: 2, ozon: 295, wb: 35, self: 1, ret_sup: 0, tk: 1, empty: 2 },
+    { fio: 'Ляпина Лариса', day: '2026-10-05', wh: 'msk', otbor: 0, pack: 768, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-05', wh: 'msk', otbor: 144, pack: 0, ret_wa: 0, ship: 0, ozon: 44, wb: 2, self: 1, ret_sup: 10, tk: 0, empty: 87 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-05', wh: 'msk', otbor: 0, pack: 499, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-05', wh: 'ekb', otbor: 427, pack: 111, ret_wa: 13, ship: 0, ozon: 372, wb: 48, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Пахомов Станислав', day: '2026-10-05', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-05', wh: 'msk', otbor: 1, pack: 99, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-05', wh: 'msk', otbor: 528, pack: 0, ret_wa: 0, ship: 0, ozon: 477, wb: 51, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-05', wh: 'ekb', otbor: 0, pack: 599, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-05', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-05', wh: 'msk', otbor: 10, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стол Упаковки', day: '2026-10-05', wh: 'rst', otbor: 0, pack: 70, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-05', wh: 'msk', otbor: 51, pack: 0, ret_wa: 0, ship: 1, ozon: 40, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-05', wh: 'ekb', otbor: 262, pack: 0, ret_wa: 0, ship: 28, ozon: 230, wb: 30, self: 1, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-05', wh: 'spb', otbor: 639, pack: 61, ret_wa: 43, ship: 7, ozon: 566, wb: 58, self: 0, ret_sup: 15, tk: 0, empty: 0 },
+    { fio: 'Третьяков Алексей', day: '2026-10-05', wh: 'spb', otbor: 40, pack: 0, ret_wa: 0, ship: 0, ozon: 32, wb: 5, self: 0, ret_sup: 3, tk: 0, empty: 0 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-05', wh: 'ekb', otbor: 4, pack: 233, ret_wa: 146, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Ухолов Евгений', day: '2026-10-05', wh: 'msk', otbor: 158, pack: 247, ret_wa: 0, ship: 0, ozon: 144, wb: 10, self: 2, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-05', wh: 'msk', otbor: 157, pack: 0, ret_wa: 0, ship: 0, ozon: 132, wb: 23, self: 2, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-05', wh: 'ekb', otbor: 362, pack: 72, ret_wa: 0, ship: 0, ozon: 324, wb: 36, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-05', wh: 'msk', otbor: 469, pack: 0, ret_wa: 0, ship: 0, ozon: 383, wb: 29, self: 1, ret_sup: 1, tk: 2, empty: 53 },
+    { fio: 'Черненко Лилия', day: '2026-10-05', wh: 'rst', otbor: 136, pack: 527, ret_wa: 0, ship: 0, ozon: 120, wb: 9, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Шило Владислав', day: '2026-10-05', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-05', wh: 'msk', otbor: 12, pack: 0, ret_wa: 0, ship: 29, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Ястребов Владислав', day: '2026-10-05', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 25, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-06', wh: 'msk', otbor: 224, pack: 85, ret_wa: 29, ship: 0, ozon: 24, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 197 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-06', wh: 'spb', otbor: 165, pack: 0, ret_wa: 0, ship: 7, ozon: 155, wb: 10, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-06', wh: 'spb', otbor: 134, pack: 59, ret_wa: 110, ship: 0, ozon: 38, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 94 },
+    { fio: 'Блинов Александр', day: '2026-10-06', wh: 'rst', otbor: 10, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Богданов Алексей', day: '2026-10-06', wh: 'spb', otbor: 0, pack: 222, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-06', wh: 'ekb', otbor: 355, pack: 116, ret_wa: 0, ship: 0, ozon: 23, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 328 },
+    { fio: 'Буянов Евгений', day: '2026-10-06', wh: 'ekb', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 21, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-06', wh: 'rst', otbor: 22, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 1, self: 1, ret_sup: 0, tk: 0, empty: 10 },
+    { fio: 'Воробьев Евгений', day: '2026-10-06', wh: 'msk', otbor: 15, pack: 0, ret_wa: 0, ship: 16, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 15 },
+    { fio: 'Говорунов Максим', day: '2026-10-06', wh: 'rst', otbor: 344, pack: 11, ret_wa: 0, ship: 20, ozon: 308, wb: 20, self: 0, ret_sup: 0, tk: 0, empty: 16 },
+    { fio: 'Дроботова Наталья', day: '2026-10-06', wh: 'rst', otbor: 50, pack: 82, ret_wa: 0, ship: 7, ozon: 42, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Железнякова Ирина', day: '2026-10-06', wh: 'ekb', otbor: 6, pack: 0, ret_wa: 0, ship: 4, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Журавель Кирилл', day: '2026-10-06', wh: 'nsk', otbor: 1, pack: 0, ret_wa: 0, ship: 1, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ильина Надежда', day: '2026-10-06', wh: 'msk', otbor: 0, pack: 591, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-06', wh: 'msk', otbor: 30, pack: 184, ret_wa: 0, ship: 0, ozon: 26, wb: 3, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-06', wh: 'msk', otbor: 5, pack: 150, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-06', wh: 'msk', otbor: 276, pack: 0, ret_wa: 0, ship: 0, ozon: 266, wb: 9, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-06', wh: 'rst', otbor: 15, pack: 141, ret_wa: 0, ship: 3, ozon: 13, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-06', wh: 'rst', otbor: 32, pack: 0, ret_wa: 146, ship: 0, ozon: 14, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 15 },
+    { fio: 'Кольгина Ирина', day: '2026-10-06', wh: 'msk', otbor: 0, pack: 0, ret_wa: 305, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кондратьев Максим', day: '2026-10-06', wh: 'ekb', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 13, wb: 1, self: 4, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Кудрявцев Роман', day: '2026-10-06', wh: 'msk', otbor: 0, pack: 71, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-06', wh: 'msk', otbor: 221, pack: 0, ret_wa: 0, ship: 21, ozon: 199, wb: 14, self: 0, ret_sup: 0, tk: 0, empty: 8 },
+    { fio: 'Лисицын Антон', day: '2026-10-06', wh: 'msk', otbor: 158, pack: 0, ret_wa: 0, ship: 17, ozon: 128, wb: 14, self: 0, ret_sup: 0, tk: 1, empty: 15 },
+    { fio: 'Ляпина Лариса', day: '2026-10-06', wh: 'msk', otbor: 0, pack: 713, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-06', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-06', wh: 'rst', otbor: 13, pack: 0, ret_wa: 0, ship: 0, ozon: 11, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-06', wh: 'msk', otbor: 92, pack: 0, ret_wa: 0, ship: 0, ozon: 44, wb: 2, self: 3, ret_sup: 0, tk: 0, empty: 43 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-06', wh: 'msk', otbor: 0, pack: 615, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-06', wh: 'ekb', otbor: 203, pack: 208, ret_wa: 0, ship: 0, ozon: 178, wb: 21, self: 1, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Пахомов Станислав', day: '2026-10-06', wh: 'msk', otbor: 31, pack: 32, ret_wa: 144, ship: 0, ozon: 17, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 14 },
+    { fio: 'Першин Максим', day: '2026-10-06', wh: 'ekb', otbor: 28, pack: 0, ret_wa: 0, ship: 0, ozon: 21, wb: 7, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-06', wh: 'msk', otbor: 0, pack: 55, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-06', wh: 'msk', otbor: 268, pack: 0, ret_wa: 0, ship: 0, ozon: 250, wb: 18, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-06', wh: 'ekb', otbor: 0, pack: 625, ret_wa: 3, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-06', wh: 'msk', otbor: 47, pack: 209, ret_wa: 0, ship: 0, ozon: 47, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-06', wh: 'msk', otbor: 391, pack: 239, ret_wa: 0, ship: 0, ozon: 350, wb: 30, self: 1, ret_sup: 0, tk: 1, empty: 9 },
+    { fio: 'Стулов Евгений', day: '2026-10-06', wh: 'msk', otbor: 17, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 13 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-06', wh: 'ekb', otbor: 209, pack: 0, ret_wa: 0, ship: 33, ozon: 187, wb: 19, self: 0, ret_sup: 0, tk: 1, empty: 2 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-06', wh: 'spb', otbor: 167, pack: 48, ret_wa: 81, ship: 17, ozon: 154, wb: 11, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Третьяков Алексей', day: '2026-10-06', wh: 'spb', otbor: 91, pack: 270, ret_wa: 0, ship: 0, ozon: 82, wb: 9, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-06', wh: 'msk', otbor: 345, pack: 0, ret_wa: 0, ship: 0, ozon: 318, wb: 26, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-06', wh: 'rst', otbor: 8, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-06', wh: 'ekb', otbor: 207, pack: 147, ret_wa: 0, ship: 0, ozon: 189, wb: 18, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-06', wh: 'rst', otbor: 19, pack: 553, ret_wa: 0, ship: 0, ozon: 19, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-06', wh: 'msk', otbor: 134, pack: 0, ret_wa: 0, ship: 0, ozon: 71, wb: 8, self: 2, ret_sup: 0, tk: 0, empty: 53 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-07', wh: 'spb', otbor: 47, pack: 62, ret_wa: 156, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 47 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-07', wh: 'msk', otbor: 0, pack: 85, ret_wa: 63, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Алиев Руслан', day: '2026-10-07', wh: 'spb', otbor: 416, pack: 0, ret_wa: 0, ship: 24, ozon: 392, wb: 19, self: 0, ret_sup: 2, tk: 0, empty: 3 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-07', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бердник Кирилл', day: '2026-10-07', wh: 'ekb', otbor: 20, pack: 249, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 20 },
+    { fio: 'Блинов Александр', day: '2026-10-07', wh: 'rst', otbor: 53, pack: 153, ret_wa: 0, ship: 0, ozon: 39, wb: 9, self: 1, ret_sup: 2, tk: 0, empty: 2 },
+    { fio: 'Богданов Алексей', day: '2026-10-07', wh: 'spb', otbor: 49, pack: 104, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 49 },
+    { fio: 'Буянов Евгений', day: '2026-10-07', wh: 'ekb', otbor: 71, pack: 312, ret_wa: 17, ship: 0, ozon: 58, wb: 13, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-07', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 18, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-07', wh: 'rst', otbor: 398, pack: 0, ret_wa: 0, ship: 26, ozon: 364, wb: 33, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Железнякова Ирина', day: '2026-10-07', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 1, tk: 0, empty: 0 },
+    { fio: 'Задиракина Ирина', day: '2026-10-07', wh: 'rst', otbor: 22, pack: 62, ret_wa: 131, ship: 0, ozon: 14, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Иншаков Александр', day: '2026-10-07', wh: 'msk', otbor: 279, pack: 236, ret_wa: 0, ship: 0, ozon: 245, wb: 25, self: 0, ret_sup: 0, tk: 2, empty: 7 },
+    { fio: 'Исайкин Никита', day: '2026-10-07', wh: 'msk', otbor: 27, pack: 117, ret_wa: 0, ship: 0, ozon: 27, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-07', wh: 'msk', otbor: 12, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 12 },
+    { fio: 'Кольгина Ирина', day: '2026-10-07', wh: 'msk', otbor: 0, pack: 0, ret_wa: 266, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кондратьев Максим', day: '2026-10-07', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-07', wh: 'spb', otbor: 61, pack: 159, ret_wa: 61, ship: 5, ozon: 58, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-07', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кудрявцев Роман', day: '2026-10-07', wh: 'ekb', otbor: 62, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 62 },
+    { fio: 'Лазарев Евгений', day: '2026-10-07', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 32, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-07', wh: 'msk', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 17, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-07', wh: 'msk', otbor: 0, pack: 943, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-07', wh: 'ekb', otbor: 125, pack: 0, ret_wa: 0, ship: 0, ozon: 77, wb: 9, self: 4, ret_sup: 0, tk: 1, empty: 34 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-07', wh: 'rst', otbor: 43, pack: 116, ret_wa: 0, ship: 0, ozon: 38, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-07', wh: 'msk', otbor: 75, pack: 0, ret_wa: 0, ship: 0, ozon: 21, wb: 6, self: 1, ret_sup: 1, tk: 0, empty: 46 },
+    { fio: 'Пахомов Станислав', day: '2026-10-07', wh: 'msk', otbor: 68, pack: 0, ret_wa: 149, ship: 0, ozon: 56, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Першин Максим', day: '2026-10-07', wh: 'ekb', otbor: 27, pack: 110, ret_wa: 61, ship: 0, ozon: 24, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-07', wh: 'msk', otbor: 0, pack: 65, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-07', wh: 'msk', otbor: 301, pack: 0, ret_wa: 0, ship: 0, ozon: 279, wb: 20, self: 0, ret_sup: 0, tk: 1, empty: 1 },
+    { fio: 'Ржанова Елена', day: '2026-10-07', wh: 'ekb', otbor: 0, pack: 0, ret_wa: 100, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-07', wh: 'ekb', otbor: 45, pack: 0, ret_wa: 166, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 45 },
+    { fio: 'Семенов Виталий', day: '2026-10-07', wh: 'msk', otbor: 60, pack: 202, ret_wa: 0, ship: 0, ozon: 57, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Серанов Тимофей', day: '2026-10-07', wh: 'msk', otbor: 24, pack: 423, ret_wa: 0, ship: 0, ozon: 8, wb: 10, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Серебров Никита', day: '2026-10-07', wh: 'ekb', otbor: 405, pack: 0, ret_wa: 0, ship: 33, ozon: 363, wb: 28, self: 2, ret_sup: 0, tk: 0, empty: 12 },
+    { fio: 'Стулов Евгений', day: '2026-10-07', wh: 'msk', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 4, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-07', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Третьяков Алексей', day: '2026-10-07', wh: 'spb', otbor: 59, pack: 331, ret_wa: 0, ship: 0, ozon: 50, wb: 9, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-07', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-07', wh: 'msk', otbor: 483, pack: 0, ret_wa: 0, ship: 0, ozon: 441, wb: 33, self: 1, ret_sup: 0, tk: 1, empty: 7 },
+    { fio: 'Фастова Александра', day: '2026-10-07', wh: 'rst', otbor: 22, pack: 409, ret_wa: 0, ship: 2, ozon: 14, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Фурштатов Александр', day: '2026-10-07', wh: 'msk', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-07', wh: 'msk', otbor: 99, pack: 0, ret_wa: 0, ship: 0, ozon: 50, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 48 },
+    { fio: 'Шпомерт Данил', day: '2026-10-07', wh: 'msk', otbor: 233, pack: 0, ret_wa: 0, ship: 0, ozon: 204, wb: 17, self: 0, ret_sup: 0, tk: 0, empty: 12 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-08', wh: 'spb', otbor: 66, pack: 245, ret_wa: 92, ship: 0, ozon: 28, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 36 },
+    { fio: 'Алиев Руслан', day: '2026-10-08', wh: 'spb', otbor: 204, pack: 0, ret_wa: 0, ship: 14, ozon: 171, wb: 7, self: 0, ret_sup: 26, tk: 0, empty: 0 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-08', wh: 'msk', otbor: 617, pack: 0, ret_wa: 0, ship: 0, ozon: 544, wb: 53, self: 0, ret_sup: 0, tk: 0, empty: 20 },
+    { fio: 'Бердник Кирилл', day: '2026-10-08', wh: 'ekb', otbor: 4, pack: 112, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Блинов Александр', day: '2026-10-08', wh: 'rst', otbor: 57, pack: 276, ret_wa: 0, ship: 0, ozon: 39, wb: 6, self: 0, ret_sup: 5, tk: 0, empty: 7 },
+    { fio: 'Богданов Алексей', day: '2026-10-08', wh: 'spb', otbor: 5, pack: 59, ret_wa: 0, ship: 0, ozon: 2, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Бокарев Михаил', day: '2026-10-08', wh: 'ekb', otbor: 33, pack: 0, ret_wa: 0, ship: 0, ozon: 29, wb: 3, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-08', wh: 'ekb', otbor: 59, pack: 337, ret_wa: 0, ship: 0, ozon: 25, wb: 6, self: 0, ret_sup: 0, tk: 0, empty: 28 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-08', wh: 'rst', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 1, tk: 0, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-08', wh: 'rst', otbor: 53, pack: 0, ret_wa: 0, ship: 0, ozon: 16, wb: 0, self: 0, ret_sup: 37, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-08', wh: 'rst', otbor: 471, pack: 0, ret_wa: 0, ship: 24, ozon: 445, wb: 23, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Железнякова Ирина', day: '2026-10-08', wh: 'ekb', otbor: 59, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 59, tk: 0, empty: 0 },
+    { fio: 'Задиракина Ирина', day: '2026-10-08', wh: 'rst', otbor: 21, pack: 131, ret_wa: 134, ship: 0, ozon: 20, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ильина Надежда', day: '2026-10-08', wh: 'msk', otbor: 0, pack: 416, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-08', wh: 'msk', otbor: 275, pack: 180, ret_wa: 0, ship: 0, ozon: 252, wb: 23, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-08', wh: 'msk', otbor: 0, pack: 107, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-08', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 1, ozon: 2, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Кондратьев Максим', day: '2026-10-08', wh: 'ekb', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-08', wh: 'spb', otbor: 169, pack: 39, ret_wa: 47, ship: 13, ozon: 144, wb: 8, self: 0, ret_sup: 0, tk: 0, empty: 17 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-08', wh: 'msk', otbor: 118, pack: 155, ret_wa: 0, ship: 0, ozon: 113, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кудрявцев Роман', day: '2026-10-08', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Кудрявцев Роман', day: '2026-10-08', wh: 'nsk', otbor: 1, pack: 0, ret_wa: 0, ship: 1, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-08', wh: 'msk', otbor: 0, pack: 0, ret_wa: 287, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-08', wh: 'msk', otbor: 0, pack: 816, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-08', wh: 'ekb', otbor: 121, pack: 0, ret_wa: 0, ship: 0, ozon: 107, wb: 10, self: 1, ret_sup: 0, tk: 2, empty: 1 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-08', wh: 'rst', otbor: 51, pack: 141, ret_wa: 0, ship: 0, ozon: 34, wb: 1, self: 0, ret_sup: 12, tk: 0, empty: 4 },
+    { fio: 'Мочалин Алексей', day: '2026-10-08', wh: 'msk', otbor: 118, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 118, tk: 0, empty: 0 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-08', wh: 'msk', otbor: 0, pack: 694, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-08', wh: 'ekb', otbor: 50, pack: 0, ret_wa: 0, ship: 0, ozon: 44, wb: 5, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Першин Максим', day: '2026-10-08', wh: 'ekb', otbor: 23, pack: 368, ret_wa: 2, ship: 0, ozon: 19, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Преображенский Матвей', day: '2026-10-08', wh: 'msk', otbor: 5, pack: 87, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-08', wh: 'ekb', otbor: 59, pack: 0, ret_wa: 147, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 59 },
+    { fio: 'Серанов Тимофей', day: '2026-10-08', wh: 'msk', otbor: 0, pack: 242, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-08', wh: 'ekb', otbor: 493, pack: 48, ret_wa: 0, ship: 32, ozon: 442, wb: 45, self: 2, ret_sup: 0, tk: 1, empty: 3 },
+    { fio: 'Стулов Евгений', day: '2026-10-08', wh: 'msk', otbor: 148, pack: 0, ret_wa: 0, ship: 0, ozon: 144, wb: 4, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-08', wh: 'ekb', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Третьяков Алексей', day: '2026-10-08', wh: 'spb', otbor: 124, pack: 226, ret_wa: 0, ship: 0, ozon: 65, wb: 10, self: 0, ret_sup: 49, tk: 0, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-08', wh: 'msk', otbor: 501, pack: 33, ret_wa: 0, ship: 0, ozon: 476, wb: 24, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-08', wh: 'msk', otbor: 152, pack: 0, ret_wa: 0, ship: 0, ozon: 128, wb: 20, self: 2, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Фастова Александра', day: '2026-10-08', wh: 'rst', otbor: 33, pack: 258, ret_wa: 0, ship: 0, ozon: 24, wb: 4, self: 0, ret_sup: 3, tk: 0, empty: 2 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-08', wh: 'ekb', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 23, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-08', wh: 'msk', otbor: 199, pack: 0, ret_wa: 0, ship: 0, ozon: 17, wb: 3, self: 3, ret_sup: 137, tk: 1, empty: 38 },
+    { fio: 'Черненко Лилия', day: '2026-10-08', wh: 'rst', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 17, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-08', wh: 'msk', otbor: 10, pack: 0, ret_wa: 0, ship: 25, ozon: 10, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-08', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 26, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-09', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-09', wh: 'spb', otbor: 175, pack: 0, ret_wa: 0, ship: 9, ozon: 123, wb: 16, self: 0, ret_sup: 29, tk: 7, empty: 0 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-09', wh: 'msk', otbor: 743, pack: 0, ret_wa: 0, ship: 0, ozon: 644, wb: 61, self: 0, ret_sup: 0, tk: 1, empty: 37 },
+    { fio: 'Бландинский Роман', day: '2026-10-09', wh: 'spb', otbor: 162, pack: 47, ret_wa: 126, ship: 5, ozon: 139, wb: 11, self: 0, ret_sup: 0, tk: 1, empty: 11 },
+    { fio: 'Богданов Алексей', day: '2026-10-09', wh: 'spb', otbor: 11, pack: 186, ret_wa: 4, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 11, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-09', wh: 'ekb', otbor: 56, pack: 96, ret_wa: 8, ship: 0, ozon: 43, wb: 9, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-09', wh: 'rst', otbor: 7, pack: 0, ret_wa: 0, ship: 2, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Говорунов Максим', day: '2026-10-09', wh: 'rst', otbor: 288, pack: 0, ret_wa: 0, ship: 6, ozon: 223, wb: 23, self: 0, ret_sup: 19, tk: 7, empty: 16 },
+    { fio: 'Дроботова Наталья', day: '2026-10-09', wh: 'rst', otbor: 249, pack: 136, ret_wa: 0, ship: 16, ozon: 230, wb: 18, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Железнякова Ирина', day: '2026-10-09', wh: 'ekb', otbor: 38, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 38, tk: 0, empty: 0 },
+    { fio: 'Ильина Надежда', day: '2026-10-09', wh: 'msk', otbor: 0, pack: 535, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-09', wh: 'msk', otbor: 6, pack: 28, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-09', wh: 'msk', otbor: 8, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-09', wh: 'msk', otbor: 0, pack: 105, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-09', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-09', wh: 'rst', otbor: 23, pack: 142, ret_wa: 0, ship: 0, ozon: 19, wb: 2, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-09', wh: 'rst', otbor: 0, pack: 57, ret_wa: 113, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кондратьев Максим', day: '2026-10-09', wh: 'ekb', otbor: 100, pack: 0, ret_wa: 0, ship: 0, ozon: 67, wb: 10, self: 2, ret_sup: 0, tk: 5, empty: 16 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-09', wh: 'msk', otbor: 16, pack: 164, ret_wa: 0, ship: 0, ozon: 15, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-09', wh: 'msk', otbor: 0, pack: 0, ret_wa: 302, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-09', wh: 'msk', otbor: 132, pack: 50, ret_wa: 0, ship: 1, ozon: 96, wb: 9, self: 0, ret_sup: 0, tk: 0, empty: 27 },
+    { fio: 'Ляпина Лариса', day: '2026-10-09', wh: 'msk', otbor: 0, pack: 376, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-09', wh: 'msk', otbor: 15, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 15, tk: 0, empty: 0 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-09', wh: 'msk', otbor: 0, pack: 552, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-09', wh: 'ekb', otbor: 225, pack: 204, ret_wa: 0, ship: 1, ozon: 168, wb: 20, self: 2, ret_sup: 0, tk: 6, empty: 29 },
+    { fio: 'Преображенский Матвей', day: '2026-10-09', wh: 'msk', otbor: 83, pack: 65, ret_wa: 0, ship: 0, ozon: 76, wb: 5, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Пухов Денис', day: '2026-10-09', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 4, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-09', wh: 'ekb', otbor: 130, pack: 323, ret_wa: 0, ship: 0, ozon: 44, wb: 0, self: 0, ret_sup: 0, tk: 6, empty: 80 },
+    { fio: 'Семенов Виталий', day: '2026-10-09', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-09', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Склад Мск', day: '2026-10-09', wh: 'msk', otbor: 0, pack: 0, ret_wa: 48, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-09', wh: 'msk', otbor: 35, pack: 0, ret_wa: 0, ship: 0, ozon: 35, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-09', wh: 'ekb', otbor: 302, pack: 0, ret_wa: 0, ship: 29, ozon: 258, wb: 29, self: 2, ret_sup: 0, tk: 11, empty: 2 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-09', wh: 'spb', otbor: 67, pack: 0, ret_wa: 149, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 67 },
+    { fio: 'Третьяков Алексей', day: '2026-10-09', wh: 'spb', otbor: 127, pack: 242, ret_wa: 0, ship: 11, ozon: 115, wb: 12, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-09', wh: 'ekb', otbor: 11, pack: 143, ret_wa: 230, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 11 },
+    { fio: 'Ухолов Евгений', day: '2026-10-09', wh: 'msk', otbor: 147, pack: 289, ret_wa: 0, ship: 0, ozon: 140, wb: 7, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-09', wh: 'msk', otbor: 110, pack: 0, ret_wa: 0, ship: 0, ozon: 98, wb: 7, self: 3, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-09', wh: 'ekb', otbor: 31, pack: 136, ret_wa: 12, ship: 0, ozon: 23, wb: 5, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-09', wh: 'msk', otbor: 387, pack: 0, ret_wa: 0, ship: 0, ozon: 163, wb: 10, self: 1, ret_sup: 0, tk: 10, empty: 203 },
+    { fio: 'Черненко Лилия', day: '2026-10-09', wh: 'rst', otbor: 38, pack: 320, ret_wa: 0, ship: 0, ozon: 28, wb: 2, self: 0, ret_sup: 8, tk: 0, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-09', wh: 'msk', otbor: 78, pack: 0, ret_wa: 0, ship: 0, ozon: 4, wb: 1, self: 0, ret_sup: 72, tk: 1, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-09', wh: 'msk', otbor: 134, pack: 0, ret_wa: 0, ship: 27, ozon: 124, wb: 10, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-09', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 24, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-10', wh: 'msk', otbor: 174, pack: 122, ret_wa: 51, ship: 0, ozon: 75, wb: 9, self: 0, ret_sup: 0, tk: 8, empty: 82 },
+    { fio: 'Алиев Руслан', day: '2026-10-10', wh: 'spb', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 24, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-10', wh: 'spb', otbor: 83, pack: 173, ret_wa: 0, ship: 2, ozon: 70, wb: 7, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-10', wh: 'spb', otbor: 84, pack: 70, ret_wa: 67, ship: 0, ozon: 28, wb: 5, self: 0, ret_sup: 0, tk: 2, empty: 49 },
+    { fio: 'Блинов Александр', day: '2026-10-10', wh: 'rst', otbor: 26, pack: 0, ret_wa: 0, ship: 0, ozon: 22, wb: 1, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-10', wh: 'ekb', otbor: 0, pack: 81, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-10', wh: 'ekb', otbor: 20, pack: 0, ret_wa: 0, ship: 0, ozon: 17, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-10', wh: 'rst', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Воробьев Евгений', day: '2026-10-10', wh: 'msk', otbor: 18, pack: 0, ret_wa: 0, ship: 22, ozon: 16, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-10', wh: 'rst', otbor: 395, pack: 0, ret_wa: 0, ship: 20, ozon: 346, wb: 26, self: 0, ret_sup: 0, tk: 16, empty: 7 },
+    { fio: 'Довыдов Никита', day: '2026-10-10', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-10', wh: 'msk', otbor: 23, pack: 711, ret_wa: 0, ship: 0, ozon: 17, wb: 2, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-10', wh: 'msk', otbor: 20, pack: 127, ret_wa: 0, ship: 0, ozon: 14, wb: 1, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-10', wh: 'rst', otbor: 39, pack: 135, ret_wa: 0, ship: 0, ozon: 25, wb: 2, self: 0, ret_sup: 0, tk: 8, empty: 4 },
+    { fio: 'Ковалева Галина', day: '2026-10-10', wh: 'rst', otbor: 13, pack: 160, ret_wa: 128, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 13 },
+    { fio: 'Кольгина Ирина', day: '2026-10-10', wh: 'msk', otbor: 20, pack: 155, ret_wa: 128, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 20 },
+    { fio: 'Кондратьев Максим', day: '2026-10-10', wh: 'ekb', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 1, ret_sup: 0, tk: 1, empty: 15 },
+    { fio: 'Лазарев Евгений', day: '2026-10-10', wh: 'msk', otbor: 185, pack: 34, ret_wa: 0, ship: 10, ozon: 169, wb: 13, self: 1, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-10', wh: 'ekb', otbor: 16, pack: 0, ret_wa: 0, ship: 0, ozon: 14, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-10', wh: 'ekb', otbor: 280, pack: 90, ret_wa: 0, ship: 1, ozon: 213, wb: 39, self: 1, ret_sup: 0, tk: 23, empty: 4 },
+    { fio: 'Пахомов Станислав', day: '2026-10-10', wh: 'msk', otbor: 146, pack: 36, ret_wa: 83, ship: 0, ozon: 76, wb: 5, self: 0, ret_sup: 0, tk: 2, empty: 63 },
+    { fio: 'Пухов Денис', day: '2026-10-10', wh: 'msk', otbor: 400, pack: 0, ret_wa: 0, ship: 0, ozon: 360, wb: 23, self: 0, ret_sup: 0, tk: 17, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-10', wh: 'ekb', otbor: 60, pack: 181, ret_wa: 0, ship: 0, ozon: 7, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 48 },
+    { fio: 'Семенов Виталий', day: '2026-10-10', wh: 'msk', otbor: 123, pack: 202, ret_wa: 0, ship: 0, ozon: 113, wb: 9, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-10', wh: 'msk', otbor: 117, pack: 748, ret_wa: 0, ship: 0, ozon: 100, wb: 4, self: 0, ret_sup: 0, tk: 13, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-10', wh: 'ekb', otbor: 38, pack: 0, ret_wa: 0, ship: 0, ozon: 31, wb: 4, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-10', wh: 'msk', otbor: 10, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 3 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-10', wh: 'ekb', otbor: 93, pack: 0, ret_wa: 0, ship: 17, ozon: 59, wb: 15, self: 0, ret_sup: 0, tk: 5, empty: 14 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-10', wh: 'spb', otbor: 147, pack: 141, ret_wa: 109, ship: 16, ozon: 104, wb: 14, self: 0, ret_sup: 0, tk: 5, empty: 24 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-10', wh: 'ekb', otbor: 13, pack: 192, ret_wa: 124, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Фастова Александра', day: '2026-10-10', wh: 'rst', otbor: 12, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 2, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-10', wh: 'ekb', otbor: 80, pack: 104, ret_wa: 0, ship: 0, ozon: 58, wb: 1, self: 0, ret_sup: 0, tk: 10, empty: 11 },
+    { fio: 'Черненко Лилия', day: '2026-10-10', wh: 'rst', otbor: 46, pack: 425, ret_wa: 0, ship: 0, ozon: 32, wb: 7, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-10', wh: 'msk', otbor: 88, pack: 0, ret_wa: 0, ship: 0, ozon: 70, wb: 3, self: 2, ret_sup: 0, tk: 6, empty: 7 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-11', wh: 'spb', otbor: 45, pack: 76, ret_wa: 133, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 45 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-11', wh: 'msk', otbor: 120, pack: 85, ret_wa: 0, ship: 0, ozon: 89, wb: 9, self: 1, ret_sup: 0, tk: 17, empty: 4 },
+    { fio: 'Алиев Руслан', day: '2026-10-11', wh: 'spb', otbor: 92, pack: 0, ret_wa: 0, ship: 0, ozon: 77, wb: 10, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-11', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Блинов Александр', day: '2026-10-11', wh: 'rst', otbor: 88, pack: 71, ret_wa: 0, ship: 0, ozon: 66, wb: 6, self: 0, ret_sup: 0, tk: 16, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-11', wh: 'ekb', otbor: 71, pack: 86, ret_wa: 21, ship: 0, ozon: 46, wb: 8, self: 0, ret_sup: 0, tk: 5, empty: 12 },
+    { fio: 'Воробьев Евгений', day: '2026-10-11', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 9, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Довыдов Никита', day: '2026-10-11', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Задиракина Ирина', day: '2026-10-11', wh: 'rst', otbor: 11, pack: 120, ret_wa: 130, ship: 0, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-11', wh: 'msk', otbor: 176, pack: 416, ret_wa: 0, ship: 0, ozon: 145, wb: 21, self: 0, ret_sup: 0, tk: 10, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-11', wh: 'msk', otbor: 47, pack: 27, ret_wa: 0, ship: 0, ozon: 26, wb: 5, self: 0, ret_sup: 0, tk: 5, empty: 11 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-11', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карпенко Алексей', day: '2026-10-11', wh: 'rst', otbor: 154, pack: 0, ret_wa: 0, ship: 5, ozon: 127, wb: 10, self: 0, ret_sup: 0, tk: 5, empty: 12 },
+    { fio: 'Константинов Валерий', day: '2026-10-11', wh: 'spb', otbor: 45, pack: 82, ret_wa: 75, ship: 4, ozon: 28, wb: 4, self: 0, ret_sup: 0, tk: 1, empty: 12 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-11', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 1, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-11', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-11', wh: 'ekb', otbor: 137, pack: 0, ret_wa: 0, ship: 0, ozon: 93, wb: 13, self: 0, ret_sup: 0, tk: 19, empty: 12 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-11', wh: 'rst', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-11', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-11', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пахомов Станислав', day: '2026-10-11', wh: 'msk', otbor: 39, pack: 16, ret_wa: 0, ship: 0, ozon: 18, wb: 3, self: 0, ret_sup: 0, tk: 3, empty: 15 },
+    { fio: 'Першин Максим', day: '2026-10-11', wh: 'ekb', otbor: 17, pack: 69, ret_wa: 28, ship: 0, ozon: 9, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 6 },
+    { fio: 'Пухов Денис', day: '2026-10-11', wh: 'msk', otbor: 70, pack: 0, ret_wa: 0, ship: 0, ozon: 56, wb: 3, self: 0, ret_sup: 0, tk: 10, empty: 1 },
+    { fio: 'Романова Лариса', day: '2026-10-11', wh: 'ekb', otbor: 10, pack: 0, ret_wa: 106, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 10 },
+    { fio: 'Семенов Виталий', day: '2026-10-11', wh: 'msk', otbor: 13, pack: 41, ret_wa: 0, ship: 0, ozon: 12, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-11', wh: 'msk', otbor: 18, pack: 126, ret_wa: 0, ship: 0, ozon: 13, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 4 },
+    { fio: 'Серебров Никита', day: '2026-10-11', wh: 'ekb', otbor: 27, pack: 57, ret_wa: 64, ship: 1, ozon: 21, wb: 3, self: 0, ret_sup: 0, tk: 2, empty: 1 },
+    { fio: 'Стулов Евгений', day: '2026-10-11', wh: 'msk', otbor: 8, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Третьяков Алексей', day: '2026-10-11', wh: 'spb', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 4, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-11', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-11', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-11', wh: 'rst', otbor: 56, pack: 211, ret_wa: 0, ship: 0, ozon: 36, wb: 6, self: 0, ret_sup: 0, tk: 14, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-11', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-11', wh: 'msk', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 15 },
+    { fio: 'Шпомерт Данил', day: '2026-10-11', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-12', wh: 'spb', otbor: 43, pack: 250, ret_wa: 80, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 43 },
+    { fio: 'Алиев Руслан', day: '2026-10-12', wh: 'spb', otbor: 251, pack: 0, ret_wa: 0, ship: 5, ozon: 213, wb: 10, self: 0, ret_sup: 8, tk: 19, empty: 1 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-12', wh: 'msk', otbor: 828, pack: 0, ret_wa: 0, ship: 0, ozon: 687, wb: 90, self: 0, ret_sup: 0, tk: 51, empty: 0 },
+    { fio: 'Бердник Кирилл', day: '2026-10-12', wh: 'ekb', otbor: 18, pack: 482, ret_wa: 0, ship: 0, ozon: 16, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Блинов Александр', day: '2026-10-12', wh: 'rst', otbor: 39, pack: 611, ret_wa: 0, ship: 0, ozon: 26, wb: 1, self: 1, ret_sup: 0, tk: 11, empty: 0 },
+    { fio: 'Богданов Алексей', day: '2026-10-12', wh: 'spb', otbor: 6, pack: 85, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Буянов Евгений', day: '2026-10-12', wh: 'ekb', otbor: 11, pack: 120, ret_wa: 0, ship: 0, ozon: 8, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-12', wh: 'rst', otbor: 49, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 0, self: 0, ret_sup: 35, tk: 5, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-12', wh: 'rst', otbor: 612, pack: 0, ret_wa: 0, ship: 28, ozon: 524, wb: 51, self: 0, ret_sup: 0, tk: 27, empty: 10 },
+    { fio: 'Железнякова Ирина', day: '2026-10-12', wh: 'ekb', otbor: 46, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 46, tk: 0, empty: 0 },
+    { fio: 'Задиракина Ирина', day: '2026-10-12', wh: 'rst', otbor: 36, pack: 215, ret_wa: 0, ship: 0, ozon: 18, wb: 0, self: 0, ret_sup: 0, tk: 15, empty: 3 },
+    { fio: 'Ильина Надежда', day: '2026-10-12', wh: 'msk', otbor: 0, pack: 555, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-12', wh: 'msk', otbor: 7, pack: 275, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-12', wh: 'msk', otbor: 12, pack: 148, ret_wa: 0, ship: 0, ozon: 8, wb: 1, self: 1, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-12', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Карпенко Алексей', day: '2026-10-12', wh: 'rst', otbor: 0, pack: 93, ret_wa: 1, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-12', wh: 'rst', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-12', wh: 'spb', otbor: 84, pack: 67, ret_wa: 57, ship: 0, ozon: 33, wb: 4, self: 0, ret_sup: 16, tk: 5, empty: 26 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-12', wh: 'msk', otbor: 27, pack: 204, ret_wa: 0, ship: 0, ozon: 22, wb: 1, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-12', wh: 'msk', otbor: 540, pack: 269, ret_wa: 1, ship: 0, ozon: 451, wb: 53, self: 0, ret_sup: 0, tk: 36, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-12', wh: 'msk', otbor: 0, pack: 738, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-12', wh: 'ekb', otbor: 130, pack: 0, ret_wa: 0, ship: 0, ozon: 84, wb: 17, self: 1, ret_sup: 0, tk: 26, empty: 2 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-12', wh: 'rst', otbor: 66, pack: 103, ret_wa: 0, ship: 0, ozon: 54, wb: 4, self: 0, ret_sup: 0, tk: 8, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-12', wh: 'msk', otbor: 117, pack: 0, ret_wa: 0, ship: 0, ozon: 20, wb: 2, self: 0, ret_sup: 68, tk: 10, empty: 17 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-12', wh: 'msk', otbor: 0, pack: 465, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-12', wh: 'ekb', otbor: 32, pack: 0, ret_wa: 0, ship: 0, ozon: 21, wb: 4, self: 1, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Першин Максим', day: '2026-10-12', wh: 'ekb', otbor: 10, pack: 625, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-12', wh: 'msk', otbor: 9, pack: 98, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-12', wh: 'msk', otbor: 456, pack: 0, ret_wa: 0, ship: 0, ozon: 378, wb: 45, self: 0, ret_sup: 0, tk: 33, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-12', wh: 'ekb', otbor: 47, pack: 0, ret_wa: 117, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 47 },
+    { fio: 'Серебров Никита', day: '2026-10-12', wh: 'ekb', otbor: 832, pack: 0, ret_wa: 0, ship: 31, ozon: 695, wb: 65, self: 3, ret_sup: 0, tk: 69, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-12', wh: 'ekb', otbor: 29, pack: 0, ret_wa: 0, ship: 0, ozon: 16, wb: 7, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-12', wh: 'spb', otbor: 298, pack: 0, ret_wa: 17, ship: 22, ozon: 236, wb: 19, self: 0, ret_sup: 26, tk: 11, empty: 6 },
+    { fio: 'Третьяков Алексей', day: '2026-10-12', wh: 'spb', otbor: 34, pack: 282, ret_wa: 0, ship: 0, ozon: 25, wb: 9, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-12', wh: 'msk', otbor: 56, pack: 227, ret_wa: 0, ship: 0, ozon: 46, wb: 5, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-12', wh: 'msk', otbor: 286, pack: 0, ret_wa: 0, ship: 0, ozon: 254, wb: 21, self: 0, ret_sup: 0, tk: 11, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-12', wh: 'rst', otbor: 12, pack: 365, ret_wa: 0, ship: 0, ozon: 5, wb: 1, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-12', wh: 'ekb', otbor: 41, pack: 0, ret_wa: 0, ship: 0, ozon: 30, wb: 4, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-12', wh: 'msk', otbor: 349, pack: 0, ret_wa: 0, ship: 0, ozon: 215, wb: 16, self: 3, ret_sup: 10, tk: 52, empty: 53 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-12', wh: 'spb', otbor: 27, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 5, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-12', wh: 'rst', otbor: 16, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 1, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-12', wh: 'msk', otbor: 5, pack: 64, ret_wa: 0, ship: 38, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-12', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 21, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-13', wh: 'spb', otbor: 136, pack: 0, ret_wa: 0, ship: 17, ozon: 114, wb: 3, self: 0, ret_sup: 9, tk: 9, empty: 1 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-13', wh: 'msk', otbor: 515, pack: 0, ret_wa: 0, ship: 0, ozon: 459, wb: 25, self: 1, ret_sup: 0, tk: 28, empty: 2 },
+    { fio: 'Бландинский Роман', day: '2026-10-13', wh: 'spb', otbor: 158, pack: 112, ret_wa: 145, ship: 6, ozon: 107, wb: 13, self: 0, ret_sup: 0, tk: 12, empty: 26 },
+    { fio: 'Богданов Алексей', day: '2026-10-13', wh: 'spb', otbor: 0, pack: 79, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-13', wh: 'ekb', otbor: 15, pack: 101, ret_wa: 10, ship: 0, ozon: 8, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 4 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-13', wh: 'rst', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 16, wb: 0, self: 1, ret_sup: 0, tk: 2, empty: 6 },
+    { fio: 'Говорунов Максим', day: '2026-10-13', wh: 'rst', otbor: 358, pack: 0, ret_wa: 0, ship: 3, ozon: 263, wb: 24, self: 0, ret_sup: 29, tk: 36, empty: 6 },
+    { fio: 'Довыдов Никита', day: '2026-10-13', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-13', wh: 'rst', otbor: 225, pack: 178, ret_wa: 0, ship: 22, ozon: 195, wb: 17, self: 0, ret_sup: 3, tk: 10, empty: 0 },
+    { fio: 'Железнякова Ирина', day: '2026-10-13', wh: 'ekb', otbor: 75, pack: 0, ret_wa: 0, ship: 7, ozon: 0, wb: 0, self: 0, ret_sup: 72, tk: 0, empty: 3 },
+    { fio: 'Ильина Надежда', day: '2026-10-13', wh: 'msk', otbor: 0, pack: 421, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-13', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-13', wh: 'msk', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-13', wh: 'msk', otbor: 0, pack: 225, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-13', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Киперку Александр', day: '2026-10-13', wh: 'rst', otbor: 19, pack: 136, ret_wa: 0, ship: 0, ozon: 10, wb: 1, self: 0, ret_sup: 1, tk: 2, empty: 5 },
+    { fio: 'Ковалева Галина', day: '2026-10-13', wh: 'rst', otbor: 45, pack: 0, ret_wa: 246, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 45 },
+    { fio: 'Кондратьев Максим', day: '2026-10-13', wh: 'ekb', otbor: 51, pack: 0, ret_wa: 0, ship: 0, ozon: 42, wb: 2, self: 1, ret_sup: 0, tk: 5, empty: 1 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-13', wh: 'msk', otbor: 38, pack: 145, ret_wa: 0, ship: 0, ozon: 34, wb: 0, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-13', wh: 'msk', otbor: 234, pack: 0, ret_wa: 0, ship: 26, ozon: 188, wb: 19, self: 1, ret_sup: 0, tk: 26, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-13', wh: 'msk', otbor: 192, pack: 169, ret_wa: 80, ship: 0, ozon: 158, wb: 18, self: 0, ret_sup: 0, tk: 16, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-13', wh: 'msk', otbor: 0, pack: 777, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-13', wh: 'msk', otbor: 117, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 109, tk: 0, empty: 8 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-13', wh: 'msk', otbor: 0, pack: 578, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-13', wh: 'ekb', otbor: 596, pack: 1, ret_wa: 27, ship: 0, ozon: 461, wb: 56, self: 4, ret_sup: 0, tk: 63, empty: 12 },
+    { fio: 'Преображенский Алексей', day: '2026-10-13', wh: 'msk', otbor: 17, pack: 0, ret_wa: 0, ship: 0, ozon: 12, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-13', wh: 'msk', otbor: 0, pack: 78, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-13', wh: 'msk', otbor: 452, pack: 0, ret_wa: 0, ship: 0, ozon: 382, wb: 33, self: 0, ret_sup: 0, tk: 37, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-13', wh: 'ekb', otbor: 0, pack: 471, ret_wa: 17, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-13', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-13', wh: 'msk', otbor: 13, pack: 272, ret_wa: 0, ship: 0, ozon: 9, wb: 1, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-13', wh: 'msk', otbor: 17, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 1, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-13', wh: 'ekb', otbor: 19, pack: 0, ret_wa: 0, ship: 31, ozon: 15, wb: 2, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-13', wh: 'spb', otbor: 45, pack: 38, ret_wa: 117, ship: 1, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 45 },
+    { fio: 'Третьяков Алексей', day: '2026-10-13', wh: 'spb', otbor: 71, pack: 369, ret_wa: 0, ship: 0, ozon: 39, wb: 2, self: 0, ret_sup: 26, tk: 4, empty: 0 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-13', wh: 'ekb', otbor: 7, pack: 333, ret_wa: 132, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 7 },
+    { fio: 'Ухолов Евгений', day: '2026-10-13', wh: 'msk', otbor: 43, pack: 232, ret_wa: 0, ship: 0, ozon: 38, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-13', wh: 'msk', otbor: 112, pack: 0, ret_wa: 0, ship: 0, ozon: 97, wb: 9, self: 0, ret_sup: 0, tk: 4, empty: 2 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-13', wh: 'ekb', otbor: 109, pack: 86, ret_wa: 0, ship: 0, ozon: 81, wb: 7, self: 0, ret_sup: 0, tk: 18, empty: 3 },
+    { fio: 'Фурштатов Александр', day: '2026-10-13', wh: 'msk', otbor: 433, pack: 0, ret_wa: 0, ship: 0, ozon: 326, wb: 23, self: 0, ret_sup: 0, tk: 29, empty: 55 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-13', wh: 'spb', otbor: 179, pack: 0, ret_wa: 0, ship: 6, ozon: 140, wb: 22, self: 0, ret_sup: 0, tk: 17, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-13', wh: 'rst', otbor: 21, pack: 505, ret_wa: 0, ship: 0, ozon: 16, wb: 1, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-13', wh: 'msk', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 0, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-13', wh: 'msk', otbor: 301, pack: 116, ret_wa: 0, ship: 0, ozon: 254, wb: 19, self: 1, ret_sup: 0, tk: 27, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-13', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 37, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-14', wh: 'msk', otbor: 8, pack: 8, ret_wa: 229, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 8 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-14', wh: 'spb', otbor: 348, pack: 0, ret_wa: 0, ship: 7, ozon: 254, wb: 8, self: 0, ret_sup: 59, tk: 25, empty: 2 },
+    { fio: 'Бландинский Роман', day: '2026-10-14', wh: 'spb', otbor: 74, pack: 66, ret_wa: 87, ship: 0, ozon: 33, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 36 },
+    { fio: 'Блинов Александр', day: '2026-10-14', wh: 'rst', otbor: 24, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 3, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Богданов Алексей', day: '2026-10-14', wh: 'spb', otbor: 15, pack: 118, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 3, tk: 0, empty: 12 },
+    { fio: 'Бокарев Михаил', day: '2026-10-14', wh: 'ekb', otbor: 70, pack: 90, ret_wa: 13, ship: 0, ozon: 46, wb: 16, self: 0, ret_sup: 0, tk: 6, empty: 2 },
+    { fio: 'Буянов Евгений', day: '2026-10-14', wh: 'ekb', otbor: 21, pack: 0, ret_wa: 0, ship: 0, ozon: 13, wb: 5, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-14', wh: 'rst', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 2, tk: 1, empty: 2 },
+    { fio: 'Волков Олег', day: '2026-10-14', wh: 'ekb', otbor: 20, pack: 0, ret_wa: 0, ship: 0, ozon: 11, wb: 3, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-14', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 29, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-14', wh: 'rst', otbor: 483, pack: 0, ret_wa: 0, ship: 13, ozon: 385, wb: 31, self: 0, ret_sup: 19, tk: 33, empty: 15 },
+    { fio: 'Довыдов Никита', day: '2026-10-14', wh: 'msk', otbor: 130, pack: 0, ret_wa: 0, ship: 0, ozon: 62, wb: 8, self: 0, ret_sup: 0, tk: 7, empty: 53 },
+    { fio: 'Дроботова Наталья', day: '2026-10-14', wh: 'rst', otbor: 73, pack: 261, ret_wa: 0, ship: 14, ozon: 57, wb: 3, self: 0, ret_sup: 0, tk: 4, empty: 9 },
+    { fio: 'Железнякова Ирина', day: '2026-10-14', wh: 'ekb', otbor: 60, pack: 0, ret_wa: 0, ship: 1, ozon: 0, wb: 0, self: 0, ret_sup: 60, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-14', wh: 'msk', otbor: 465, pack: 306, ret_wa: 0, ship: 0, ozon: 355, wb: 38, self: 3, ret_sup: 0, tk: 28, empty: 41 },
+    { fio: 'Исайкин Никита', day: '2026-10-14', wh: 'msk', otbor: 27, pack: 148, ret_wa: 0, ship: 0, ozon: 25, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-14', wh: 'msk', otbor: 222, pack: 0, ret_wa: 0, ship: 0, ozon: 192, wb: 10, self: 0, ret_sup: 0, tk: 15, empty: 5 },
+    { fio: 'Киперку Александр', day: '2026-10-14', wh: 'rst', otbor: 47, pack: 144, ret_wa: 0, ship: 0, ozon: 10, wb: 2, self: 0, ret_sup: 9, tk: 4, empty: 22 },
+    { fio: 'Ковалева Галина', day: '2026-10-14', wh: 'rst', otbor: 1, pack: 0, ret_wa: 212, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Кольгина Ирина', day: '2026-10-14', wh: 'msk', otbor: 0, pack: 0, ret_wa: 346, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кондратьев Максим', day: '2026-10-14', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Лазарев Евгений', day: '2026-10-14', wh: 'msk', otbor: 73, pack: 0, ret_wa: 0, ship: 28, ozon: 61, wb: 11, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-14', wh: 'msk', otbor: 0, pack: 1005, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-14', wh: 'ekb', otbor: 28, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 7, self: 1, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-14', wh: 'rst', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 14, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-14', wh: 'msk', otbor: 63, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 63, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-14', wh: 'ekb', otbor: 290, pack: 2, ret_wa: 8, ship: 0, ozon: 220, wb: 24, self: 3, ret_sup: 0, tk: 32, empty: 11 },
+    { fio: 'Пахомов Станислав', day: '2026-10-14', wh: 'msk', otbor: 10, pack: 23, ret_wa: 206, ship: 0, ozon: 9, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-14', wh: 'msk', otbor: 0, pack: 56, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-14', wh: 'msk', otbor: 382, pack: 0, ret_wa: 0, ship: 0, ozon: 326, wb: 22, self: 0, ret_sup: 0, tk: 30, empty: 4 },
+    { fio: 'Ржанова Елена', day: '2026-10-14', wh: 'ekb', otbor: 0, pack: 1216, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-14', wh: 'msk', otbor: 91, pack: 196, ret_wa: 0, ship: 0, ozon: 77, wb: 6, self: 0, ret_sup: 0, tk: 8, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-14', wh: 'msk', otbor: 19, pack: 448, ret_wa: 0, ship: 0, ozon: 15, wb: 1, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-14', wh: 'ekb', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-14', wh: 'msk', otbor: 113, pack: 0, ret_wa: 0, ship: 0, ozon: 88, wb: 14, self: 0, ret_sup: 0, tk: 9, empty: 2 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-14', wh: 'ekb', otbor: 145, pack: 0, ret_wa: 0, ship: 25, ozon: 123, wb: 11, self: 0, ret_sup: 0, tk: 10, empty: 1 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-14', wh: 'spb', otbor: 126, pack: 89, ret_wa: 63, ship: 17, ozon: 102, wb: 1, self: 0, ret_sup: 0, tk: 4, empty: 19 },
+    { fio: 'Третьяков Алексей', day: '2026-10-14', wh: 'spb', otbor: 37, pack: 444, ret_wa: 0, ship: 0, ozon: 28, wb: 5, self: 0, ret_sup: 0, tk: 2, empty: 2 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-14', wh: 'ekb', otbor: 5, pack: 262, ret_wa: 66, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-14', wh: 'msk', otbor: 75, pack: 0, ret_wa: 0, ship: 0, ozon: 67, wb: 6, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-14', wh: 'rst', otbor: 13, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-14', wh: 'ekb', otbor: 224, pack: 100, ret_wa: 0, ship: 0, ozon: 189, wb: 13, self: 1, ret_sup: 0, tk: 16, empty: 5 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-14', wh: 'spb', otbor: 81, pack: 0, ret_wa: 0, ship: 2, ozon: 35, wb: 5, self: 0, ret_sup: 38, tk: 3, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-14', wh: 'rst', otbor: 20, pack: 908, ret_wa: 0, ship: 0, ozon: 12, wb: 3, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-14', wh: 'msk', otbor: 89, pack: 0, ret_wa: 0, ship: 0, ozon: 52, wb: 4, self: 1, ret_sup: 0, tk: 7, empty: 25 },
+    { fio: 'Шпомерт Данил', day: '2026-10-14', wh: 'msk', otbor: 348, pack: 0, ret_wa: 0, ship: 0, ozon: 284, wb: 17, self: 0, ret_sup: 0, tk: 15, empty: 32 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-15', wh: 'spb', otbor: 39, pack: 129, ret_wa: 191, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 39 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-15', wh: 'msk', otbor: 1, pack: 29, ret_wa: 241, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Алиев Руслан', day: '2026-10-15', wh: 'spb', otbor: 447, pack: 0, ret_wa: 0, ship: 26, ozon: 366, wb: 23, self: 0, ret_sup: 40, tk: 16, empty: 2 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-15', wh: 'msk', otbor: 13, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Бердник Кирилл', day: '2026-10-15', wh: 'ekb', otbor: 0, pack: 273, ret_wa: 48, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Блинов Александр', day: '2026-10-15', wh: 'rst', otbor: 111, pack: 189, ret_wa: 0, ship: 0, ozon: 55, wb: 7, self: 0, ret_sup: 33, tk: 16, empty: 0 },
+    { fio: 'Богданов Алексей', day: '2026-10-15', wh: 'spb', otbor: 1, pack: 107, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-15', wh: 'ekb', otbor: 183, pack: 181, ret_wa: 61, ship: 0, ozon: 143, wb: 19, self: 0, ret_sup: 0, tk: 14, empty: 7 },
+    { fio: 'Волков Олег', day: '2026-10-15', wh: 'ekb', otbor: 397, pack: 0, ret_wa: 38, ship: 30, ozon: 336, wb: 40, self: 0, ret_sup: 0, tk: 18, empty: 3 },
+    { fio: 'Воробьев Евгений', day: '2026-10-15', wh: 'msk', otbor: 32, pack: 0, ret_wa: 0, ship: 22, ozon: 23, wb: 4, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Довыдов Никита', day: '2026-10-15', wh: 'msk', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 12 },
+    { fio: 'Дроботова Наталья', day: '2026-10-15', wh: 'rst', otbor: 411, pack: 14, ret_wa: 0, ship: 28, ozon: 365, wb: 25, self: 0, ret_sup: 0, tk: 17, empty: 4 },
+    { fio: 'Железнякова Ирина', day: '2026-10-15', wh: 'ekb', otbor: 67, pack: 0, ret_wa: 0, ship: 1, ozon: 0, wb: 0, self: 0, ret_sup: 67, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-15', wh: 'msk', otbor: 0, pack: 673, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-15', wh: 'msk', otbor: 8, pack: 185, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-15', wh: 'msk', otbor: 0, pack: 220, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-15', wh: 'msk', otbor: 148, pack: 0, ret_wa: 0, ship: 0, ozon: 122, wb: 13, self: 1, ret_sup: 0, tk: 8, empty: 4 },
+    { fio: 'Карпенко Алексей', day: '2026-10-15', wh: 'rst', otbor: 0, pack: 41, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кольгина Ирина', day: '2026-10-15', wh: 'msk', otbor: 0, pack: 0, ret_wa: 320, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-15', wh: 'spb', otbor: 48, pack: 42, ret_wa: 96, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 5, tk: 0, empty: 43 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-15', wh: 'msk', otbor: 21, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-15', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 36, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-15', wh: 'msk', otbor: 0, pack: 0, ret_wa: 267, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-15', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Ляпина Лариса', day: '2026-10-15', wh: 'msk', otbor: 0, pack: 1037, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-15', wh: 'ekb', otbor: 109, pack: 0, ret_wa: 0, ship: 0, ozon: 72, wb: 15, self: 2, ret_sup: 0, tk: 17, empty: 3 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-15', wh: 'rst', otbor: 89, pack: 136, ret_wa: 0, ship: 0, ozon: 49, wb: 1, self: 1, ret_sup: 34, tk: 4, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-15', wh: 'msk', otbor: 135, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 128, tk: 0, empty: 6 },
+    { fio: 'Паршаков Игорь', day: '2026-10-15', wh: 'ekb', otbor: 0, pack: 34, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пахомов Станислав', day: '2026-10-15', wh: 'msk', otbor: 698, pack: 0, ret_wa: 11, ship: 3, ozon: 551, wb: 56, self: 0, ret_sup: 0, tk: 19, empty: 72 },
+    { fio: 'Першин Максим', day: '2026-10-15', wh: 'ekb', otbor: 39, pack: 103, ret_wa: 8, ship: 0, ozon: 20, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 16 },
+    { fio: 'Преображенский Алексей', day: '2026-10-15', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Преображенский Матвей', day: '2026-10-15', wh: 'msk', otbor: 0, pack: 74, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-15', wh: 'msk', otbor: 434, pack: 0, ret_wa: 0, ship: 0, ozon: 393, wb: 17, self: 0, ret_sup: 0, tk: 24, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-15', wh: 'ekb', otbor: 49, pack: 0, ret_wa: 109, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 48 },
+    { fio: 'Семенов Виталий', day: '2026-10-15', wh: 'msk', otbor: 58, pack: 200, ret_wa: 0, ship: 0, ozon: 53, wb: 1, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-15', wh: 'msk', otbor: 7, pack: 358, ret_wa: 0, ship: 0, ozon: 5, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-15', wh: 'ekb', otbor: 67, pack: 271, ret_wa: 0, ship: 0, ozon: 24, wb: 8, self: 0, ret_sup: 0, tk: 7, empty: 28 },
+    { fio: 'Стулов Евгений', day: '2026-10-15', wh: 'msk', otbor: 509, pack: 0, ret_wa: 0, ship: 0, ozon: 403, wb: 47, self: 2, ret_sup: 0, tk: 19, empty: 38 },
+    { fio: 'Третьяков Алексей', day: '2026-10-15', wh: 'spb', otbor: 58, pack: 281, ret_wa: 0, ship: 0, ozon: 43, wb: 9, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-15', wh: 'msk', otbor: 218, pack: 0, ret_wa: 0, ship: 0, ozon: 191, wb: 13, self: 2, ret_sup: 0, tk: 12, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-15', wh: 'rst', otbor: 41, pack: 358, ret_wa: 0, ship: 0, ozon: 26, wb: 3, self: 0, ret_sup: 0, tk: 8, empty: 4 },
+    { fio: 'Фурштатов Александр', day: '2026-10-15', wh: 'msk', otbor: 21, pack: 0, ret_wa: 0, ship: 0, ozon: 19, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-15', wh: 'spb', otbor: 52, pack: 0, ret_wa: 0, ship: 1, ozon: 37, wb: 2, self: 0, ret_sup: 12, tk: 1, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-15', wh: 'msk', otbor: 159, pack: 0, ret_wa: 0, ship: 0, ozon: 32, wb: 4, self: 0, ret_sup: 9, tk: 6, empty: 108 },
+    { fio: 'Шпомерт Данил', day: '2026-10-15', wh: 'msk', otbor: 49, pack: 0, ret_wa: 0, ship: 0, ozon: 47, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-15', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-16', wh: 'spb', otbor: 37, pack: 62, ret_wa: 61, ship: 0, ozon: 13, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 21 },
+    { fio: 'Алиев Руслан', day: '2026-10-16', wh: 'spb', otbor: 54, pack: 0, ret_wa: 0, ship: 8, ozon: 26, wb: 1, self: 0, ret_sup: 16, tk: 3, empty: 8 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-16', wh: 'spb', otbor: 23, pack: 0, ret_wa: 0, ship: 0, ozon: 22, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-16', wh: 'msk', otbor: 211, pack: 179, ret_wa: 0, ship: 0, ozon: 184, wb: 20, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Бердник Кирилл', day: '2026-10-16', wh: 'ekb', otbor: 0, pack: 101, ret_wa: 6, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Блинов Александр', day: '2026-10-16', wh: 'rst', otbor: 105, pack: 240, ret_wa: 0, ship: 8, ozon: 44, wb: 5, self: 1, ret_sup: 36, tk: 10, empty: 9 },
+    { fio: 'Богданов Алексей', day: '2026-10-16', wh: 'spb', otbor: 0, pack: 234, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буц Диана', day: '2026-10-16', wh: 'msk', otbor: 107, pack: 0, ret_wa: 0, ship: 0, ozon: 93, wb: 11, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-16', wh: 'ekb', otbor: 25, pack: 563, ret_wa: 0, ship: 0, ozon: 17, wb: 3, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-16', wh: 'rst', otbor: 12, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-16', wh: 'rst', otbor: 402, pack: 0, ret_wa: 0, ship: 29, ozon: 347, wb: 15, self: 0, ret_sup: 9, tk: 12, empty: 19 },
+    { fio: 'Железнякова Ирина', day: '2026-10-16', wh: 'ekb', otbor: 70, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 70, tk: 0, empty: 0 },
+    { fio: 'Ильина Надежда', day: '2026-10-16', wh: 'msk', otbor: 4, pack: 336, ret_wa: 0, ship: 0, ozon: 3, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-16', wh: 'msk', otbor: 0, pack: 161, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-16', wh: 'msk', otbor: 209, pack: 0, ret_wa: 0, ship: 1, ozon: 182, wb: 20, self: 0, ret_sup: 0, tk: 6, empty: 1 },
+    { fio: 'Карпенко Алексей', day: '2026-10-16', wh: 'rst', otbor: 0, pack: 1, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-16', wh: 'rst', otbor: 15, pack: 0, ret_wa: 0, ship: 0, ozon: 11, wb: 1, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-16', wh: 'rst', otbor: 8, pack: 0, ret_wa: 266, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 3, tk: 0, empty: 5 },
+    { fio: 'Константинов Валерий', day: '2026-10-16', wh: 'spb', otbor: 258, pack: 10, ret_wa: 26, ship: 20, ozon: 211, wb: 21, self: 0, ret_sup: 0, tk: 15, empty: 11 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-16', wh: 'msk', otbor: 20, pack: 196, ret_wa: 0, ship: 0, ozon: 15, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-16', wh: 'msk', otbor: 0, pack: 0, ret_wa: 220, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-16', wh: 'msk', otbor: 112, pack: 0, ret_wa: 0, ship: 0, ozon: 97, wb: 11, self: 0, ret_sup: 0, tk: 3, empty: 1 },
+    { fio: 'Ляпина Лариса', day: '2026-10-16', wh: 'msk', otbor: 0, pack: 721, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-16', wh: 'ekb', otbor: 32, pack: 0, ret_wa: 0, ship: 0, ozon: 11, wb: 3, self: 1, ret_sup: 0, tk: 3, empty: 14 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-16', wh: 'rst', otbor: 24, pack: 155, ret_wa: 0, ship: 0, ozon: 9, wb: 3, self: 0, ret_sup: 4, tk: 2, empty: 6 },
+    { fio: 'Мочалин Алексей', day: '2026-10-16', wh: 'msk', otbor: 109, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 109, tk: 0, empty: 0 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-16', wh: 'msk', otbor: 0, pack: 604, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-16', wh: 'ekb', otbor: 40, pack: 0, ret_wa: 0, ship: 0, ozon: 27, wb: 7, self: 3, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Першин Максим', day: '2026-10-16', wh: 'ekb', otbor: 53, pack: 195, ret_wa: 0, ship: 0, ozon: 35, wb: 10, self: 0, ret_sup: 0, tk: 7, empty: 1 },
+    { fio: 'Преображенский Алексей', day: '2026-10-16', wh: 'msk', otbor: 29, pack: 92, ret_wa: 0, ship: 0, ozon: 21, wb: 2, self: 1, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-16', wh: 'msk', otbor: 35, pack: 0, ret_wa: 0, ship: 0, ozon: 31, wb: 3, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-16', wh: 'ekb', otbor: 45, pack: 0, ret_wa: 66, ship: 0, ozon: 0, wb: 0, self: 3, ret_sup: 0, tk: 0, empty: 42 },
+    { fio: 'Серебров Никита', day: '2026-10-16', wh: 'ekb', otbor: 587, pack: 0, ret_wa: 0, ship: 32, ozon: 500, wb: 46, self: 6, ret_sup: 0, tk: 35, empty: 0 },
+    { fio: 'Склад Мск', day: '2026-10-16', wh: 'msk', otbor: 0, pack: 0, ret_wa: 31, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-16', wh: 'msk', otbor: 84, pack: 0, ret_wa: 0, ship: 0, ozon: 71, wb: 3, self: 0, ret_sup: 0, tk: 7, empty: 3 },
+    { fio: 'Третьяков Алексей', day: '2026-10-16', wh: 'spb', otbor: 70, pack: 145, ret_wa: 0, ship: 0, ozon: 57, wb: 3, self: 0, ret_sup: 7, tk: 3, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-16', wh: 'msk', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-16', wh: 'msk', otbor: 265, pack: 0, ret_wa: 0, ship: 0, ozon: 236, wb: 13, self: 0, ret_sup: 0, tk: 16, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-16', wh: 'rst', otbor: 144, pack: 817, ret_wa: 0, ship: 0, ozon: 108, wb: 7, self: 0, ret_sup: 9, tk: 14, empty: 6 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-16', wh: 'ekb', otbor: 12, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-16', wh: 'msk', otbor: 388, pack: 0, ret_wa: 0, ship: 0, ozon: 208, wb: 22, self: 0, ret_sup: 0, tk: 27, empty: 131 },
+    { fio: 'Черненко Лилия', day: '2026-10-16', wh: 'rst', otbor: 21, pack: 0, ret_wa: 0, ship: 0, ozon: 17, wb: 0, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-16', wh: 'msk', otbor: 26, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 26, tk: 0, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-16', wh: 'msk', otbor: 599, pack: 5, ret_wa: 0, ship: 19, ozon: 513, wb: 50, self: 0, ret_sup: 0, tk: 28, empty: 8 },
+    { fio: 'Ястребов Владислав', day: '2026-10-16', wh: 'msk', otbor: 83, pack: 0, ret_wa: 0, ship: 36, ozon: 74, wb: 7, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-17', wh: 'spb', otbor: 259, pack: 116, ret_wa: 0, ship: 15, ozon: 232, wb: 17, self: 0, ret_sup: 0, tk: 9, empty: 1 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-17', wh: 'msk', otbor: 57, pack: 211, ret_wa: 0, ship: 0, ozon: 54, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-17', wh: 'spb', otbor: 56, pack: 114, ret_wa: 121, ship: 2, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 56 },
+    { fio: 'Бокарев Михаил', day: '2026-10-17', wh: 'ekb', otbor: 0, pack: 70, ret_wa: 20, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-17', wh: 'rst', otbor: 34, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 31 },
+    { fio: 'Говорунов Максим', day: '2026-10-17', wh: 'rst', otbor: 469, pack: 0, ret_wa: 0, ship: 21, ozon: 421, wb: 21, self: 0, ret_sup: 0, tk: 27, empty: 0 },
+    { fio: 'Довыдов Никита', day: '2026-10-17', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Ильина Надежда', day: '2026-10-17', wh: 'msk', otbor: 1, pack: 433, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-17', wh: 'msk', otbor: 5, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-17', wh: 'msk', otbor: 18, pack: 0, ret_wa: 0, ship: 0, ozon: 16, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-17', wh: 'msk', otbor: 0, pack: 131, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-17', wh: 'msk', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Киперку Александр', day: '2026-10-17', wh: 'rst', otbor: 31, pack: 155, ret_wa: 0, ship: 0, ozon: 18, wb: 4, self: 0, ret_sup: 0, tk: 9, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-17', wh: 'rst', otbor: 27, pack: 204, ret_wa: 127, ship: 0, ozon: 4, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 23 },
+    { fio: 'Кондратьев Максим', day: '2026-10-17', wh: 'ekb', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-17', wh: 'msk', otbor: 8, pack: 535, ret_wa: 0, ship: 0, ozon: 8, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-17', wh: 'msk', otbor: 0, pack: 0, ret_wa: 253, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-17', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-17', wh: 'msk', otbor: 0, pack: 702, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-17', wh: 'ekb', otbor: 363, pack: 27, ret_wa: 21, ship: 0, ozon: 290, wb: 43, self: 3, ret_sup: 0, tk: 18, empty: 9 },
+    { fio: 'Преображенский Алексей', day: '2026-10-17', wh: 'msk', otbor: 66, pack: 58, ret_wa: 0, ship: 0, ozon: 58, wb: 5, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-17', wh: 'msk', otbor: 214, pack: 265, ret_wa: 0, ship: 0, ozon: 188, wb: 10, self: 0, ret_sup: 0, tk: 16, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-17', wh: 'ekb', otbor: 26, pack: 308, ret_wa: 0, ship: 0, ozon: 18, wb: 4, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-17', wh: 'msk', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 10, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-17', wh: 'ekb', otbor: 63, pack: 0, ret_wa: 0, ship: 0, ozon: 25, wb: 3, self: 0, ret_sup: 0, tk: 3, empty: 32 },
+    { fio: 'Склад Мск', day: '2026-10-17', wh: 'msk', otbor: 0, pack: 0, ret_wa: 55, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-17', wh: 'msk', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-17', wh: 'ekb', otbor: 32, pack: 0, ret_wa: 0, ship: 19, ozon: 28, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-17', wh: 'spb', otbor: 7, pack: 96, ret_wa: 132, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 6 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-17', wh: 'ekb', otbor: 80, pack: 172, ret_wa: 150, ship: 0, ozon: 59, wb: 8, self: 0, ret_sup: 0, tk: 5, empty: 8 },
+    { fio: 'Ухолов Евгений', day: '2026-10-17', wh: 'msk', otbor: 79, pack: 208, ret_wa: 0, ship: 0, ozon: 69, wb: 8, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-17', wh: 'ekb', otbor: 46, pack: 86, ret_wa: 0, ship: 0, ozon: 36, wb: 4, self: 1, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-17', wh: 'msk', otbor: 450, pack: 0, ret_wa: 0, ship: 0, ozon: 295, wb: 35, self: 2, ret_sup: 0, tk: 30, empty: 88 },
+    { fio: 'Черненко Лилия', day: '2026-10-17', wh: 'rst', otbor: 67, pack: 488, ret_wa: 0, ship: 0, ozon: 44, wb: 9, self: 0, ret_sup: 0, tk: 14, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-17', wh: 'msk', otbor: 22, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 2, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-17', wh: 'msk', otbor: 579, pack: 0, ret_wa: 0, ship: 2, ozon: 504, wb: 56, self: 0, ret_sup: 0, tk: 18, empty: 1 },
+    { fio: 'Ястребов Владислав', day: '2026-10-17', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 29, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-18', wh: 'msk', otbor: 1, pack: 0, ret_wa: 358, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-18', wh: 'spb', otbor: 133, pack: 0, ret_wa: 0, ship: 3, ozon: 114, wb: 12, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Бердник Кирилл', day: '2026-10-18', wh: 'ekb', otbor: 33, pack: 0, ret_wa: 0, ship: 0, ozon: 26, wb: 4, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-18', wh: 'spb', otbor: 166, pack: 129, ret_wa: 59, ship: 0, ozon: 16, wb: 3, self: 0, ret_sup: 0, tk: 4, empty: 143 },
+    { fio: 'Блинов Александр', day: '2026-10-18', wh: 'rst', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 15, wb: 3, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-18', wh: 'ekb', otbor: 23, pack: 0, ret_wa: 0, ship: 0, ozon: 20, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-18', wh: 'rst', otbor: 23, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 20 },
+    { fio: 'Волков Олег', day: '2026-10-18', wh: 'ekb', otbor: 4, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-18', wh: 'msk', otbor: 139, pack: 0, ret_wa: 0, ship: 6, ozon: 108, wb: 23, self: 0, ret_sup: 0, tk: 8, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-18', wh: 'rst', otbor: 133, pack: 0, ret_wa: 0, ship: 9, ozon: 110, wb: 11, self: 0, ret_sup: 0, tk: 8, empty: 4 },
+    { fio: 'Довыдов Никита', day: '2026-10-18', wh: 'msk', otbor: 136, pack: 0, ret_wa: 0, ship: 0, ozon: 117, wb: 3, self: 0, ret_sup: 0, tk: 11, empty: 5 },
+    { fio: 'Иншаков Александр', day: '2026-10-18', wh: 'msk', otbor: 43, pack: 403, ret_wa: 0, ship: 0, ozon: 35, wb: 2, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-18', wh: 'msk', otbor: 69, pack: 72, ret_wa: 0, ship: 0, ozon: 39, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 25 },
+    { fio: 'Киперку Александр', day: '2026-10-18', wh: 'rst', otbor: 37, pack: 62, ret_wa: 0, ship: 0, ozon: 17, wb: 3, self: 0, ret_sup: 0, tk: 9, empty: 8 },
+    { fio: 'Ковалева Галина', day: '2026-10-18', wh: 'rst', otbor: 29, pack: 0, ret_wa: 142, ship: 0, ozon: 13, wb: 5, self: 0, ret_sup: 0, tk: 5, empty: 6 },
+    { fio: 'Кондратьев Максим', day: '2026-10-18', wh: 'ekb', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 1 },
+    { fio: 'Лазарев Евгений', day: '2026-10-18', wh: 'msk', otbor: 25, pack: 0, ret_wa: 0, ship: 2, ozon: 20, wb: 4, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-18', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 3 },
+    { fio: 'Максимов Станислав', day: '2026-10-18', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-18', wh: 'rst', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-18', wh: 'ekb', otbor: 61, pack: 145, ret_wa: 4, ship: 0, ozon: 48, wb: 6, self: 0, ret_sup: 0, tk: 2, empty: 5 },
+    { fio: 'Пухов Денис', day: '2026-10-18', wh: 'msk', otbor: 46, pack: 0, ret_wa: 0, ship: 0, ozon: 35, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 8 },
+    { fio: 'Ржанова Елена', day: '2026-10-18', wh: 'ekb', otbor: 90, pack: 74, ret_wa: 0, ship: 0, ozon: 64, wb: 4, self: 0, ret_sup: 0, tk: 5, empty: 17 },
+    { fio: 'Семенов Виталий', day: '2026-10-18', wh: 'msk', otbor: 76, pack: 93, ret_wa: 0, ship: 0, ozon: 62, wb: 7, self: 1, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-18', wh: 'msk', otbor: 8, pack: 147, ret_wa: 0, ship: 0, ozon: 8, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-18', wh: 'ekb', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-18', wh: 'msk', otbor: 24, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 24 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-18', wh: 'ekb', otbor: 90, pack: 0, ret_wa: 0, ship: 3, ozon: 11, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 76 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-18', wh: 'spb', otbor: 28, pack: 64, ret_wa: 135, ship: 2, ozon: 6, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 21 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-18', wh: 'ekb', otbor: 2, pack: 0, ret_wa: 57, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Фастова Александра', day: '2026-10-18', wh: 'rst', otbor: 16, pack: 0, ret_wa: 0, ship: 0, ozon: 12, wb: 3, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-18', wh: 'ekb', otbor: 66, pack: 65, ret_wa: 3, ship: 0, ozon: 13, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 53 },
+    { fio: 'Фурштатов Александр', day: '2026-10-18', wh: 'msk', otbor: 183, pack: 0, ret_wa: 0, ship: 0, ozon: 12, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 169 },
+    { fio: 'Черненко Лилия', day: '2026-10-18', wh: 'rst', otbor: 50, pack: 720, ret_wa: 0, ship: 0, ozon: 39, wb: 5, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-18', wh: 'msk', otbor: 48, pack: 0, ret_wa: 0, ship: 0, ozon: 30, wb: 0, self: 0, ret_sup: 0, tk: 4, empty: 14 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-19', wh: 'spb', otbor: 23, pack: 364, ret_wa: 100, ship: 0, ozon: 9, wb: 0, self: 0, ret_sup: 0, tk: 3, empty: 11 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-19', wh: 'msk', otbor: 2, pack: 24, ret_wa: 175, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Алиев Руслан', day: '2026-10-19', wh: 'spb', otbor: 362, pack: 0, ret_wa: 0, ship: 7, ozon: 327, wb: 18, self: 0, ret_sup: 0, tk: 14, empty: 3 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-19', wh: 'msk', otbor: 29, pack: 0, ret_wa: 0, ship: 0, ozon: 24, wb: 3, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Бердник Кирилл', day: '2026-10-19', wh: 'ekb', otbor: 60, pack: 56, ret_wa: 0, ship: 0, ozon: 52, wb: 5, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-19', wh: 'spb', otbor: 138, pack: 104, ret_wa: 9, ship: 0, ozon: 58, wb: 7, self: 0, ret_sup: 0, tk: 4, empty: 69 },
+    { fio: 'Блинов Александр', day: '2026-10-19', wh: 'rst', otbor: 110, pack: 254, ret_wa: 0, ship: 0, ozon: 92, wb: 1, self: 1, ret_sup: 0, tk: 14, empty: 2 },
+    { fio: 'Богданов Алексей', day: '2026-10-19', wh: 'spb', otbor: 0, pack: 129, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буц Диана', day: '2026-10-19', wh: 'msk', otbor: 83, pack: 0, ret_wa: 0, ship: 0, ozon: 59, wb: 19, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-19', wh: 'ekb', otbor: 85, pack: 337, ret_wa: 0, ship: 0, ozon: 63, wb: 9, self: 0, ret_sup: 0, tk: 13, empty: 0 },
+    { fio: 'Волков Олег', day: '2026-10-19', wh: 'ekb', otbor: 0, pack: 118, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-19', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 30, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-19', wh: 'rst', otbor: 469, pack: 0, ret_wa: 0, ship: 29, ozon: 398, wb: 33, self: 0, ret_sup: 0, tk: 34, empty: 4 },
+    { fio: 'Иншаков Александр', day: '2026-10-19', wh: 'msk', otbor: 4, pack: 364, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Исайкин Никита', day: '2026-10-19', wh: 'msk', otbor: 15, pack: 197, ret_wa: 0, ship: 0, ozon: 14, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-19', wh: 'msk', otbor: 708, pack: 0, ret_wa: 0, ship: 0, ozon: 599, wb: 66, self: 1, ret_sup: 0, tk: 25, empty: 17 },
+    { fio: 'Карпенко Алексей', day: '2026-10-19', wh: 'rst', otbor: 0, pack: 103, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-19', wh: 'rst', otbor: 201, pack: 253, ret_wa: 0, ship: 1, ozon: 159, wb: 27, self: 0, ret_sup: 0, tk: 11, empty: 4 },
+    { fio: 'Кольгина Ирина', day: '2026-10-19', wh: 'msk', otbor: 0, pack: 0, ret_wa: 364, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-19', wh: 'spb', otbor: 321, pack: 91, ret_wa: 23, ship: 20, ozon: 289, wb: 17, self: 0, ret_sup: 0, tk: 15, empty: 0 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-19', wh: 'msk', otbor: 24, pack: 0, ret_wa: 0, ship: 0, ozon: 21, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-19', wh: 'msk', otbor: 21, pack: 0, ret_wa: 0, ship: 31, ozon: 19, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-19', wh: 'msk', otbor: 252, pack: 0, ret_wa: 0, ship: 0, ozon: 210, wb: 35, self: 0, ret_sup: 0, tk: 6, empty: 1 },
+    { fio: 'Ляпина Лариса', day: '2026-10-19', wh: 'msk', otbor: 0, pack: 1238, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-19', wh: 'ekb', otbor: 111, pack: 0, ret_wa: 0, ship: 0, ozon: 72, wb: 13, self: 4, ret_sup: 0, tk: 11, empty: 11 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-19', wh: 'rst', otbor: 39, pack: 104, ret_wa: 0, ship: 0, ozon: 26, wb: 3, self: 0, ret_sup: 0, tk: 5, empty: 5 },
+    { fio: 'Мочалин Алексей', day: '2026-10-19', wh: 'msk', otbor: 85, pack: 0, ret_wa: 0, ship: 0, ozon: 14, wb: 0, self: 0, ret_sup: 66, tk: 2, empty: 3 },
+    { fio: 'Пахомов Станислав', day: '2026-10-19', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Першин Максим', day: '2026-10-19', wh: 'ekb', otbor: 170, pack: 313, ret_wa: 0, ship: 0, ozon: 136, wb: 27, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-19', wh: 'msk', otbor: 990, pack: 0, ret_wa: 0, ship: 0, ozon: 856, wb: 93, self: 2, ret_sup: 0, tk: 39, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-19', wh: 'ekb', otbor: 0, pack: 453, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-19', wh: 'ekb', otbor: 100, pack: 0, ret_wa: 169, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 100 },
+    { fio: 'Семенов Виталий', day: '2026-10-19', wh: 'msk', otbor: 75, pack: 248, ret_wa: 0, ship: 0, ozon: 68, wb: 4, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-19', wh: 'msk', otbor: 36, pack: 406, ret_wa: 0, ship: 0, ozon: 23, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 10 },
+    { fio: 'Серебров Никита', day: '2026-10-19', wh: 'ekb', otbor: 816, pack: 0, ret_wa: 0, ship: 35, ozon: 675, wb: 92, self: 1, ret_sup: 0, tk: 47, empty: 1 },
+    { fio: 'Стулов Евгений', day: '2026-10-19', wh: 'msk', otbor: 206, pack: 0, ret_wa: 0, ship: 0, ozon: 186, wb: 12, self: 0, ret_sup: 0, tk: 7, empty: 1 },
+    { fio: 'Третьяков Алексей', day: '2026-10-19', wh: 'spb', otbor: 0, pack: 314, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-19', wh: 'msk', otbor: 29, pack: 0, ret_wa: 0, ship: 0, ozon: 26, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-19', wh: 'msk', otbor: 97, pack: 0, ret_wa: 0, ship: 0, ozon: 83, wb: 5, self: 0, ret_sup: 0, tk: 9, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-19', wh: 'rst', otbor: 39, pack: 351, ret_wa: 0, ship: 0, ozon: 30, wb: 3, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-19', wh: 'msk', otbor: 56, pack: 0, ret_wa: 0, ship: 0, ozon: 48, wb: 4, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-19', wh: 'spb', otbor: 59, pack: 0, ret_wa: 0, ship: 1, ozon: 51, wb: 3, self: 0, ret_sup: 0, tk: 3, empty: 2 },
+    { fio: 'Шило Владислав', day: '2026-10-19', wh: 'msk', otbor: 227, pack: 0, ret_wa: 0, ship: 0, ozon: 191, wb: 8, self: 2, ret_sup: 0, tk: 20, empty: 6 },
+    { fio: 'Шмелев Руслан', day: '2026-10-19', wh: 'msk', otbor: 10, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-19', wh: 'msk', otbor: 103, pack: 55, ret_wa: 0, ship: 3, ozon: 88, wb: 12, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-19', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 1, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-20', wh: 'spb', otbor: 57, pack: 139, ret_wa: 113, ship: 0, ozon: 12, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 45 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-20', wh: 'msk', otbor: 0, pack: 251, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Алиев Руслан', day: '2026-10-20', wh: 'spb', otbor: 254, pack: 0, ret_wa: 0, ship: 14, ozon: 216, wb: 17, self: 0, ret_sup: 0, tk: 14, empty: 7 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-20', wh: 'msk', otbor: 326, pack: 0, ret_wa: 0, ship: 0, ozon: 277, wb: 22, self: 0, ret_sup: 0, tk: 27, empty: 0 },
+    { fio: 'Блинов Александр', day: '2026-10-20', wh: 'rst', otbor: 69, pack: 324, ret_wa: 0, ship: 0, ozon: 51, wb: 1, self: 0, ret_sup: 0, tk: 13, empty: 4 },
+    { fio: 'Богданов Алексей', day: '2026-10-20', wh: 'spb', otbor: 9, pack: 94, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 9 },
+    { fio: 'Бокарев Михаил', day: '2026-10-20', wh: 'ekb', otbor: 31, pack: 0, ret_wa: 0, ship: 0, ozon: 27, wb: 2, self: 1, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Буц Диана', day: '2026-10-20', wh: 'msk', otbor: 105, pack: 0, ret_wa: 0, ship: 0, ozon: 88, wb: 14, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-20', wh: 'ekb', otbor: 40, pack: 242, ret_wa: 0, ship: 0, ozon: 29, wb: 4, self: 0, ret_sup: 0, tk: 5, empty: 2 },
+    { fio: 'Волков Олег', day: '2026-10-20', wh: 'ekb', otbor: 541, pack: 0, ret_wa: 36, ship: 29, ozon: 445, wb: 53, self: 1, ret_sup: 0, tk: 40, empty: 2 },
+    { fio: 'Говорунов Максим', day: '2026-10-20', wh: 'rst', otbor: 8, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-20', wh: 'rst', otbor: 498, pack: 0, ret_wa: 0, ship: 27, ozon: 425, wb: 40, self: 0, ret_sup: 0, tk: 17, empty: 16 },
+    { fio: 'Железнякова Ирина', day: '2026-10-20', wh: 'ekb', otbor: 4, pack: 0, ret_wa: 0, ship: 7, ozon: 0, wb: 0, self: 0, ret_sup: 1, tk: 0, empty: 3 },
+    { fio: 'Ильина Надежда', day: '2026-10-20', wh: 'msk', otbor: 0, pack: 836, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-20', wh: 'msk', otbor: 122, pack: 156, ret_wa: 0, ship: 0, ozon: 105, wb: 10, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-20', wh: 'msk', otbor: 584, pack: 0, ret_wa: 0, ship: 0, ozon: 502, wb: 55, self: 0, ret_sup: 0, tk: 27, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-20', wh: 'rst', otbor: 13, pack: 0, ret_wa: 0, ship: 0, ozon: 8, wb: 3, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-20', wh: 'rst', otbor: 0, pack: 0, ret_wa: 296, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кольгина Ирина', day: '2026-10-20', wh: 'msk', otbor: 1, pack: 6, ret_wa: 212, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-20', wh: 'spb', otbor: 217, pack: 46, ret_wa: 75, ship: 16, ozon: 185, wb: 10, self: 0, ret_sup: 0, tk: 7, empty: 15 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-20', wh: 'msk', otbor: 129, pack: 375, ret_wa: 0, ship: 0, ozon: 109, wb: 9, self: 0, ret_sup: 0, tk: 11, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-20', wh: 'msk', otbor: 0, pack: 0, ret_wa: 387, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-20', wh: 'msk', otbor: 64, pack: 0, ret_wa: 0, ship: 0, ozon: 61, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-20', wh: 'msk', otbor: 0, pack: 1309, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-20', wh: 'ekb', otbor: 88, pack: 0, ret_wa: 0, ship: 0, ozon: 61, wb: 5, self: 1, ret_sup: 0, tk: 21, empty: 0 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-20', wh: 'rst', otbor: 46, pack: 136, ret_wa: 0, ship: 1, ozon: 21, wb: 0, self: 1, ret_sup: 0, tk: 3, empty: 21 },
+    { fio: 'Мочалин Алексей', day: '2026-10-20', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 2, tk: 0, empty: 1 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-20', wh: 'msk', otbor: 0, pack: 669, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-20', wh: 'ekb', otbor: 23, pack: 0, ret_wa: 0, ship: 0, ozon: 16, wb: 2, self: 2, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Пахомов Станислав', day: '2026-10-20', wh: 'msk', otbor: 32, pack: 0, ret_wa: 0, ship: 0, ozon: 27, wb: 0, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Першин Максим', day: '2026-10-20', wh: 'ekb', otbor: 1, pack: 235, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Преображенский Алексей', day: '2026-10-20', wh: 'msk', otbor: 39, pack: 0, ret_wa: 0, ship: 0, ozon: 29, wb: 7, self: 1, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-20', wh: 'msk', otbor: 610, pack: 0, ret_wa: 0, ship: 0, ozon: 535, wb: 44, self: 1, ret_sup: 0, tk: 30, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-20', wh: 'ekb', otbor: 28, pack: 394, ret_wa: 0, ship: 0, ozon: 17, wb: 6, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-20', wh: 'ekb', otbor: 82, pack: 0, ret_wa: 157, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 82 },
+    { fio: 'Серанов Тимофей', day: '2026-10-20', wh: 'msk', otbor: 0, pack: 344, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-20', wh: 'ekb', otbor: 5, pack: 109, ret_wa: 39, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 5 },
+    { fio: 'Стулов Евгений', day: '2026-10-20', wh: 'msk', otbor: 221, pack: 0, ret_wa: 0, ship: 0, ozon: 188, wb: 18, self: 0, ret_sup: 0, tk: 15, empty: 0 },
+    { fio: 'Третьяков Алексей', day: '2026-10-20', wh: 'spb', otbor: 32, pack: 269, ret_wa: 0, ship: 0, ozon: 21, wb: 8, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-20', wh: 'msk', otbor: 21, pack: 248, ret_wa: 0, ship: 0, ozon: 17, wb: 1, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Фастова Александра', day: '2026-10-20', wh: 'rst', otbor: 26, pack: 376, ret_wa: 0, ship: 0, ozon: 16, wb: 5, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-20', wh: 'msk', otbor: 262, pack: 0, ret_wa: 0, ship: 0, ozon: 43, wb: 4, self: 0, ret_sup: 0, tk: 4, empty: 211 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-20', wh: 'spb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 1, tk: 0, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-20', wh: 'rst', otbor: 17, pack: 0, ret_wa: 0, ship: 0, ozon: 14, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-20', wh: 'msk', otbor: 27, pack: 0, ret_wa: 0, ship: 0, ozon: 22, wb: 0, self: 2, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Шмелев Руслан', day: '2026-10-20', wh: 'msk', otbor: 388, pack: 0, ret_wa: 0, ship: 0, ozon: 324, wb: 41, self: 0, ret_sup: 0, tk: 23, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-20', wh: 'msk', otbor: 18, pack: 0, ret_wa: 0, ship: 32, ozon: 16, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-20', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 43, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-21', wh: 'spb', otbor: 204, pack: 0, ret_wa: 0, ship: 15, ozon: 180, wb: 3, self: 0, ret_sup: 2, tk: 16, empty: 3 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-21', wh: 'msk', otbor: 89, pack: 254, ret_wa: 0, ship: 0, ozon: 70, wb: 9, self: 0, ret_sup: 0, tk: 10, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-21', wh: 'spb', otbor: 284, pack: 73, ret_wa: 122, ship: 9, ozon: 130, wb: 6, self: 0, ret_sup: 21, tk: 17, empty: 110 },
+    { fio: 'Богданов Алексей', day: '2026-10-21', wh: 'spb', otbor: 0, pack: 91, ret_wa: 5, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-21', wh: 'ekb', otbor: 48, pack: 128, ret_wa: 0, ship: 0, ozon: 36, wb: 3, self: 0, ret_sup: 0, tk: 4, empty: 5 },
+    { fio: 'Буц Диана', day: '2026-10-21', wh: 'msk', otbor: 47, pack: 0, ret_wa: 0, ship: 0, ozon: 35, wb: 11, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-21', wh: 'rst', otbor: 8, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 1, tk: 0, empty: 6 },
+    { fio: 'Говорунов Максим', day: '2026-10-21', wh: 'rst', otbor: 421, pack: 0, ret_wa: 0, ship: 16, ozon: 362, wb: 19, self: 0, ret_sup: 13, tk: 26, empty: 1 },
+    { fio: 'Дроботова Наталья', day: '2026-10-21', wh: 'rst', otbor: 179, pack: 296, ret_wa: 0, ship: 10, ozon: 156, wb: 14, self: 0, ret_sup: 0, tk: 9, empty: 0 },
+    { fio: 'Железнякова Ирина', day: '2026-10-21', wh: 'ekb', otbor: 40, pack: 0, ret_wa: 0, ship: 1, ozon: 0, wb: 0, self: 0, ret_sup: 37, tk: 0, empty: 3 },
+    { fio: 'Ильина Надежда', day: '2026-10-21', wh: 'msk', otbor: 0, pack: 501, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-21', wh: 'msk', otbor: 0, pack: 171, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-21', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Киперку Александр', day: '2026-10-21', wh: 'rst', otbor: 28, pack: 123, ret_wa: 0, ship: 1, ozon: 7, wb: 2, self: 0, ret_sup: 19, tk: 0, empty: 0 },
+    { fio: 'Кольгина Ирина', day: '2026-10-21', wh: 'msk', otbor: 0, pack: 0, ret_wa: 233, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кондратьев Максим', day: '2026-10-21', wh: 'ekb', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-21', wh: 'msk', otbor: 3, pack: 168, ret_wa: 0, ship: 1, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 1 },
+    { fio: 'Лапсина Елена', day: '2026-10-21', wh: 'msk', otbor: 0, pack: 0, ret_wa: 234, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-21', wh: 'msk', otbor: 905, pack: 0, ret_wa: 0, ship: 0, ozon: 770, wb: 101, self: 0, ret_sup: 0, tk: 34, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-21', wh: 'msk', otbor: 0, pack: 950, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-21', wh: 'msk', otbor: 82, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 80, tk: 0, empty: 2 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-21', wh: 'msk', otbor: 0, pack: 575, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-21', wh: 'ekb', otbor: 390, pack: 43, ret_wa: 2, ship: 0, ozon: 329, wb: 35, self: 4, ret_sup: 0, tk: 20, empty: 2 },
+    { fio: 'Преображенский Алексей', day: '2026-10-21', wh: 'msk', otbor: 56, pack: 69, ret_wa: 0, ship: 0, ozon: 45, wb: 6, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-21', wh: 'msk', otbor: 22, pack: 0, ret_wa: 0, ship: 0, ozon: 19, wb: 0, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-21', wh: 'ekb', otbor: 114, pack: 328, ret_wa: 0, ship: 0, ozon: 79, wb: 9, self: 0, ret_sup: 0, tk: 13, empty: 13 },
+    { fio: 'Семенов Виталий', day: '2026-10-21', wh: 'msk', otbor: 14, pack: 0, ret_wa: 0, ship: 0, ozon: 12, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-21', wh: 'msk', otbor: 13, pack: 0, ret_wa: 0, ship: 0, ozon: 11, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Серебров Никита', day: '2026-10-21', wh: 'ekb', otbor: 0, pack: 0, ret_wa: 12, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-21', wh: 'msk', otbor: 104, pack: 0, ret_wa: 0, ship: 0, ozon: 89, wb: 10, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-21', wh: 'ekb', otbor: 71, pack: 0, ret_wa: 0, ship: 27, ozon: 65, wb: 4, self: 0, ret_sup: 0, tk: 1, empty: 1 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-21', wh: 'spb', otbor: 36, pack: 30, ret_wa: 168, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 35 },
+    { fio: 'Третьяков Алексей', day: '2026-10-21', wh: 'spb', otbor: 45, pack: 391, ret_wa: 0, ship: 0, ozon: 36, wb: 6, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-21', wh: 'ekb', otbor: 102, pack: 349, ret_wa: 131, ship: 0, ozon: 78, wb: 13, self: 0, ret_sup: 0, tk: 7, empty: 4 },
+    { fio: 'Ухолов Евгений', day: '2026-10-21', wh: 'msk', otbor: 116, pack: 255, ret_wa: 0, ship: 0, ozon: 95, wb: 11, self: 0, ret_sup: 0, tk: 10, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-21', wh: 'ekb', otbor: 18, pack: 209, ret_wa: 0, ship: 0, ozon: 13, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 2 },
+    { fio: 'Фурштатов Александр', day: '2026-10-21', wh: 'msk', otbor: 256, pack: 0, ret_wa: 0, ship: 0, ozon: 111, wb: 7, self: 0, ret_sup: 0, tk: 17, empty: 121 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-21', wh: 'spb', otbor: 97, pack: 0, ret_wa: 0, ship: 5, ozon: 84, wb: 7, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Черепанов Олег', day: '2026-10-21', wh: 'ekb', otbor: 0, pack: 1, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-21', wh: 'rst', otbor: 39, pack: 332, ret_wa: 0, ship: 0, ozon: 30, wb: 3, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-21', wh: 'msk', otbor: 188, pack: 0, ret_wa: 0, ship: 0, ozon: 125, wb: 7, self: 2, ret_sup: 0, tk: 17, empty: 37 },
+    { fio: 'Шмелев Руслан', day: '2026-10-21', wh: 'msk', otbor: 432, pack: 0, ret_wa: 0, ship: 0, ozon: 374, wb: 28, self: 0, ret_sup: 0, tk: 30, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-21', wh: 'msk', otbor: 105, pack: 0, ret_wa: 0, ship: 24, ozon: 88, wb: 5, self: 0, ret_sup: 0, tk: 12, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-21', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 28, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-22', wh: 'msk', otbor: 288, pack: 42, ret_wa: 15, ship: 0, ozon: 184, wb: 17, self: 0, ret_sup: 0, tk: 13, empty: 74 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-22', wh: 'spb', otbor: 252, pack: 0, ret_wa: 0, ship: 19, ozon: 223, wb: 11, self: 0, ret_sup: 5, tk: 11, empty: 2 },
+    { fio: 'Бландинский Роман', day: '2026-10-22', wh: 'spb', otbor: 26, pack: 55, ret_wa: 57, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 26 },
+    { fio: 'Блинов Александр', day: '2026-10-22', wh: 'rst', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Богданов Алексей', day: '2026-10-22', wh: 'spb', otbor: 24, pack: 219, ret_wa: 0, ship: 0, ozon: 16, wb: 4, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-22', wh: 'ekb', otbor: 94, pack: 96, ret_wa: 15, ship: 0, ozon: 73, wb: 10, self: 0, ret_sup: 0, tk: 7, empty: 4 },
+    { fio: 'Буянов Евгений', day: '2026-10-22', wh: 'ekb', otbor: 41, pack: 0, ret_wa: 0, ship: 0, ozon: 32, wb: 4, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-22', wh: 'rst', otbor: 99, pack: 0, ret_wa: 0, ship: 0, ozon: 62, wb: 1, self: 1, ret_sup: 1, tk: 3, empty: 31 },
+    { fio: 'Воробьев Евгений', day: '2026-10-22', wh: 'msk', otbor: 81, pack: 0, ret_wa: 0, ship: 24, ozon: 70, wb: 8, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-22', wh: 'rst', otbor: 428, pack: 141, ret_wa: 0, ship: 9, ozon: 351, wb: 31, self: 0, ret_sup: 31, tk: 15, empty: 0 },
+    { fio: 'Дроботов Никита', day: '2026-10-22', wh: 'rst', otbor: 0, pack: 0, ret_wa: 1, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-22', wh: 'rst', otbor: 104, pack: 236, ret_wa: 0, ship: 15, ozon: 93, wb: 4, self: 0, ret_sup: 0, tk: 5, empty: 2 },
+    { fio: 'Железнякова Ирина', day: '2026-10-22', wh: 'ekb', otbor: 9, pack: 0, ret_wa: 0, ship: 2, ozon: 0, wb: 0, self: 0, ret_sup: 9, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-22', wh: 'msk', otbor: 111, pack: 299, ret_wa: 0, ship: 0, ozon: 97, wb: 8, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-22', wh: 'msk', otbor: 8, pack: 194, ret_wa: 0, ship: 0, ozon: 4, wb: 2, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-22', wh: 'msk', otbor: 25, pack: 0, ret_wa: 0, ship: 0, ozon: 14, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 11 },
+    { fio: 'Киперку Александр', day: '2026-10-22', wh: 'rst', otbor: 20, pack: 0, ret_wa: 0, ship: 0, ozon: 7, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 10 },
+    { fio: 'Ковалева Галина', day: '2026-10-22', wh: 'rst', otbor: 4, pack: 0, ret_wa: 314, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Кольгина Ирина', day: '2026-10-22', wh: 'msk', otbor: 29, pack: 220, ret_wa: 42, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 29 },
+    { fio: 'Кондратьев Максим', day: '2026-10-22', wh: 'ekb', otbor: 48, pack: 0, ret_wa: 0, ship: 0, ozon: 37, wb: 7, self: 1, ret_sup: 0, tk: 1, empty: 2 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-22', wh: 'msk', otbor: 0, pack: 196, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-22', wh: 'msk', otbor: 106, pack: 0, ret_wa: 0, ship: 26, ozon: 97, wb: 4, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-22', wh: 'msk', otbor: 57, pack: 0, ret_wa: 11, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 57 },
+    { fio: 'Лисицын Антон', day: '2026-10-22', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 4, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Ляпина Лариса', day: '2026-10-22', wh: 'msk', otbor: 0, pack: 1031, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-22', wh: 'ekb', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-22', wh: 'rst', otbor: 10, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-22', wh: 'msk', otbor: 52, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 49, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-22', wh: 'ekb', otbor: 72, pack: 64, ret_wa: 21, ship: 0, ozon: 56, wb: 5, self: 0, ret_sup: 0, tk: 4, empty: 7 },
+    { fio: 'Першин Максим', day: '2026-10-22', wh: 'ekb', otbor: 20, pack: 0, ret_wa: 0, ship: 0, ozon: 15, wb: 1, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Преображенский Алексей', day: '2026-10-22', wh: 'msk', otbor: 0, pack: 69, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-22', wh: 'msk', otbor: 275, pack: 0, ret_wa: 0, ship: 0, ozon: 210, wb: 41, self: 0, ret_sup: 0, tk: 23, empty: 1 },
+    { fio: 'Ржанова Елена', day: '2026-10-22', wh: 'ekb', otbor: 84, pack: 422, ret_wa: 0, ship: 0, ozon: 43, wb: 17, self: 0, ret_sup: 0, tk: 11, empty: 13 },
+    { fio: 'Семенов Виталий', day: '2026-10-22', wh: 'msk', otbor: 79, pack: 231, ret_wa: 0, ship: 0, ozon: 68, wb: 6, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-22', wh: 'msk', otbor: 82, pack: 377, ret_wa: 0, ship: 0, ozon: 68, wb: 7, self: 0, ret_sup: 0, tk: 7, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-22', wh: 'msk', otbor: 414, pack: 0, ret_wa: 0, ship: 0, ozon: 211, wb: 23, self: 1, ret_sup: 0, tk: 20, empty: 159 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-22', wh: 'ekb', otbor: 256, pack: 0, ret_wa: 0, ship: 26, ozon: 200, wb: 34, self: 1, ret_sup: 0, tk: 17, empty: 4 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-22', wh: 'spb', otbor: 172, pack: 25, ret_wa: 110, ship: 10, ozon: 113, wb: 10, self: 0, ret_sup: 1, tk: 8, empty: 40 },
+    { fio: 'Третьяков Алексей', day: '2026-10-22', wh: 'spb', otbor: 102, pack: 586, ret_wa: 0, ship: 0, ozon: 72, wb: 22, self: 0, ret_sup: 0, tk: 8, empty: 0 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-22', wh: 'ekb', otbor: 34, pack: 214, ret_wa: 153, ship: 0, ozon: 23, wb: 1, self: 1, ret_sup: 0, tk: 1, empty: 8 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-22', wh: 'msk', otbor: 192, pack: 0, ret_wa: 0, ship: 0, ozon: 160, wb: 24, self: 0, ret_sup: 0, tk: 8, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-22', wh: 'ekb', otbor: 157, pack: 0, ret_wa: 0, ship: 0, ozon: 99, wb: 22, self: 1, ret_sup: 0, tk: 3, empty: 32 },
+    { fio: 'Фурштатов Александр', day: '2026-10-22', wh: 'msk', otbor: 143, pack: 0, ret_wa: 0, ship: 0, ozon: 70, wb: 10, self: 2, ret_sup: 0, tk: 5, empty: 56 },
+    { fio: 'Черненко Лилия', day: '2026-10-22', wh: 'rst', otbor: 18, pack: 492, ret_wa: 0, ship: 0, ozon: 11, wb: 5, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-22', wh: 'msk', otbor: 402, pack: 0, ret_wa: 0, ship: 0, ozon: 291, wb: 40, self: 2, ret_sup: 0, tk: 32, empty: 37 },
+    { fio: 'Шпомерт Данил', day: '2026-10-22', wh: 'msk', otbor: 154, pack: 0, ret_wa: 0, ship: 0, ozon: 127, wb: 10, self: 1, ret_sup: 0, tk: 6, empty: 10 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-23', wh: 'spb', otbor: 127, pack: 124, ret_wa: 101, ship: 0, ozon: 31, wb: 4, self: 0, ret_sup: 35, tk: 0, empty: 57 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-23', wh: 'msk', otbor: 195, pack: 31, ret_wa: 107, ship: 0, ozon: 118, wb: 12, self: 0, ret_sup: 0, tk: 8, empty: 57 },
+    { fio: 'Алиев Руслан', day: '2026-10-23', wh: 'spb', otbor: 266, pack: 0, ret_wa: 0, ship: 20, ozon: 210, wb: 23, self: 0, ret_sup: 6, tk: 20, empty: 7 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-23', wh: 'msk', otbor: 19, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Блинов Александр', day: '2026-10-23', wh: 'rst', otbor: 25, pack: 235, ret_wa: 0, ship: 1, ozon: 19, wb: 3, self: 0, ret_sup: 1, tk: 1, empty: 1 },
+    { fio: 'Богданов Алексей', day: '2026-10-23', wh: 'spb', otbor: 0, pack: 100, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-23', wh: 'ekb', otbor: 64, pack: 495, ret_wa: 0, ship: 0, ozon: 38, wb: 7, self: 0, ret_sup: 0, tk: 5, empty: 14 },
+    { fio: 'Волков Олег', day: '2026-10-23', wh: 'ekb', otbor: 386, pack: 37, ret_wa: 17, ship: 30, ozon: 303, wb: 62, self: 2, ret_sup: 0, tk: 19, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-23', wh: 'msk', otbor: 89, pack: 0, ret_wa: 0, ship: 27, ozon: 59, wb: 24, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-23', wh: 'rst', otbor: 14, pack: 0, ret_wa: 0, ship: 0, ozon: 14, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Дроботов Никита', day: '2026-10-23', wh: 'rst', otbor: 0, pack: 0, ret_wa: 1, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Дроботова Наталья', day: '2026-10-23', wh: 'rst', otbor: 36, pack: 324, ret_wa: 0, ship: 1, ozon: 25, wb: 2, self: 0, ret_sup: 0, tk: 9, empty: 0 },
+    { fio: 'Железнякова Ирина', day: '2026-10-23', wh: 'ekb', otbor: 85, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 34, tk: 0, empty: 51 },
+    { fio: 'Иншаков Александр', day: '2026-10-23', wh: 'msk', otbor: 41, pack: 256, ret_wa: 0, ship: 0, ozon: 28, wb: 8, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-23', wh: 'msk', otbor: 66, pack: 122, ret_wa: 0, ship: 0, ozon: 51, wb: 10, self: 1, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Кабутов Назарджон', day: '2026-10-23', wh: 'msk', otbor: 554, pack: 0, ret_wa: 0, ship: 0, ozon: 437, wb: 90, self: 1, ret_sup: 0, tk: 26, empty: 0 },
+    { fio: 'Карпенко Алексей', day: '2026-10-23', wh: 'rst', otbor: 456, pack: 0, ret_wa: 1, ship: 29, ozon: 379, wb: 56, self: 1, ret_sup: 0, tk: 20, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-23', wh: 'rst', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кольгина Ирина', day: '2026-10-23', wh: 'msk', otbor: 0, pack: 249, ret_wa: 205, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-23', wh: 'spb', otbor: 122, pack: 32, ret_wa: 121, ship: 5, ozon: 99, wb: 5, self: 0, ret_sup: 0, tk: 10, empty: 8 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-23', wh: 'msk', otbor: 20, pack: 0, ret_wa: 0, ship: 0, ozon: 15, wb: 3, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-23', wh: 'msk', otbor: 111, pack: 0, ret_wa: 0, ship: 25, ozon: 81, wb: 24, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-23', wh: 'msk', otbor: 77, pack: 0, ret_wa: 147, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 77 },
+    { fio: 'Лисицын Антон', day: '2026-10-23', wh: 'msk', otbor: 22, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 1, self: 1, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Ляпина Лариса', day: '2026-10-23', wh: 'msk', otbor: 0, pack: 952, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-23', wh: 'ekb', otbor: 252, pack: 0, ret_wa: 0, ship: 0, ozon: 182, wb: 38, self: 5, ret_sup: 0, tk: 24, empty: 3 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-23', wh: 'rst', otbor: 47, pack: 126, ret_wa: 0, ship: 0, ozon: 35, wb: 4, self: 0, ret_sup: 0, tk: 4, empty: 4 },
+    { fio: 'Мочалин Алексей', day: '2026-10-23', wh: 'msk', otbor: 146, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 146, tk: 0, empty: 0 },
+    { fio: 'Першин Максим', day: '2026-10-23', wh: 'ekb', otbor: 19, pack: 240, ret_wa: 0, ship: 0, ozon: 12, wb: 3, self: 0, ret_sup: 0, tk: 2, empty: 2 },
+    { fio: 'Преображенский Алексей', day: '2026-10-23', wh: 'msk', otbor: 13, pack: 63, ret_wa: 0, ship: 0, ozon: 6, wb: 2, self: 1, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-23', wh: 'msk', otbor: 513, pack: 0, ret_wa: 0, ship: 0, ozon: 401, wb: 56, self: 1, ret_sup: 0, tk: 28, empty: 27 },
+    { fio: 'Ржанова Елена', day: '2026-10-23', wh: 'ekb', otbor: 0, pack: 297, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-23', wh: 'ekb', otbor: 59, pack: 0, ret_wa: 101, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 59 },
+    { fio: 'Семенов Виталий', day: '2026-10-23', wh: 'msk', otbor: 54, pack: 238, ret_wa: 0, ship: 0, ozon: 45, wb: 6, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-23', wh: 'msk', otbor: 14, pack: 547, ret_wa: 0, ship: 0, ozon: 11, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-23', wh: 'msk', otbor: 4, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Третьяков Алексей', day: '2026-10-23', wh: 'spb', otbor: 36, pack: 373, ret_wa: 0, ship: 0, ozon: 30, wb: 2, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Ушпурас Алексей', day: '2026-10-23', wh: 'msk', otbor: 148, pack: 0, ret_wa: 0, ship: 0, ozon: 117, wb: 19, self: 0, ret_sup: 0, tk: 12, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-23', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-23', wh: 'spb', otbor: 81, pack: 0, ret_wa: 0, ship: 0, ozon: 65, wb: 6, self: 0, ret_sup: 7, tk: 3, empty: 0 },
+    { fio: 'Черепанов Олег', day: '2026-10-23', wh: 'ekb', otbor: 18, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 18 },
+    { fio: 'Шило Владислав', day: '2026-10-23', wh: 'msk', otbor: 297, pack: 0, ret_wa: 0, ship: 0, ozon: 221, wb: 19, self: 2, ret_sup: 7, tk: 23, empty: 25 },
+    { fio: 'Шмелев Руслан', day: '2026-10-23', wh: 'msk', otbor: 14, pack: 0, ret_wa: 0, ship: 0, ozon: 12, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-23', wh: 'msk', otbor: 15, pack: 0, ret_wa: 0, ship: 0, ozon: 13, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-23', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-24', wh: 'spb', otbor: 35, pack: 127, ret_wa: 130, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 35 },
+    { fio: 'Алиев Руслан', day: '2026-10-24', wh: 'spb', otbor: 327, pack: 129, ret_wa: 0, ship: 16, ozon: 277, wb: 17, self: 0, ret_sup: 0, tk: 28, empty: 5 },
+    { fio: 'Антонов Дмитрий', day: '2026-10-24', wh: 'msk', otbor: 159, pack: 123, ret_wa: 0, ship: 0, ozon: 109, wb: 24, self: 0, ret_sup: 0, tk: 11, empty: 15 },
+    { fio: 'Бердник Кирилл', day: '2026-10-24', wh: 'ekb', otbor: 31, pack: 204, ret_wa: 9, ship: 0, ozon: 21, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 10 },
+    { fio: 'Бокарев Михаил', day: '2026-10-24', wh: 'ekb', otbor: 14, pack: 0, ret_wa: 0, ship: 0, ozon: 11, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Буянов Евгений', day: '2026-10-24', wh: 'ekb', otbor: 26, pack: 60, ret_wa: 21, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 26 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-24', wh: 'rst', otbor: 75, pack: 0, ret_wa: 0, ship: 0, ozon: 15, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 60 },
+    { fio: 'Волков Олег', day: '2026-10-24', wh: 'ekb', otbor: 344, pack: 0, ret_wa: 43, ship: 20, ozon: 283, wb: 40, self: 0, ret_sup: 0, tk: 19, empty: 2 },
+    { fio: 'Говорунов Максим', day: '2026-10-24', wh: 'rst', otbor: 389, pack: 203, ret_wa: 0, ship: 24, ozon: 346, wb: 24, self: 0, ret_sup: 0, tk: 19, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-24', wh: 'msk', otbor: 0, pack: 120, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-24', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Киперку Александр', day: '2026-10-24', wh: 'rst', otbor: 20, pack: 274, ret_wa: 0, ship: 1, ozon: 20, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-24', wh: 'rst', otbor: 2, pack: 0, ret_wa: 240, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 2 },
+    { fio: 'Кондратьев Максим', day: '2026-10-24', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Константинов Валерий', day: '2026-10-24', wh: 'spb', otbor: 27, pack: 172, ret_wa: 68, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 27 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-24', wh: 'msk', otbor: 20, pack: 321, ret_wa: 0, ship: 0, ozon: 18, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-24', wh: 'msk', otbor: 0, pack: 0, ret_wa: 378, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Максимов Станислав', day: '2026-10-24', wh: 'ekb', otbor: 117, pack: 0, ret_wa: 0, ship: 0, ozon: 59, wb: 11, self: 3, ret_sup: 0, tk: 10, empty: 34 },
+    { fio: 'Михайлюк Игорь', day: '2026-10-24', wh: 'rst', otbor: 67, pack: 131, ret_wa: 0, ship: 0, ozon: 43, wb: 4, self: 0, ret_sup: 0, tk: 13, empty: 7 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-24', wh: 'msk', otbor: 0, pack: 842, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-24', wh: 'ekb', otbor: 35, pack: 0, ret_wa: 0, ship: 0, ozon: 32, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Преображенский Алексей', day: '2026-10-24', wh: 'msk', otbor: 136, pack: 57, ret_wa: 0, ship: 0, ozon: 112, wb: 14, self: 1, ret_sup: 0, tk: 9, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-24', wh: 'msk', otbor: 521, pack: 0, ret_wa: 0, ship: 0, ozon: 440, wb: 50, self: 0, ret_sup: 0, tk: 31, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-24', wh: 'ekb', otbor: 0, pack: 311, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Романова Лариса', day: '2026-10-24', wh: 'ekb', otbor: 20, pack: 0, ret_wa: 135, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 20 },
+    { fio: 'Серебров Никита', day: '2026-10-24', wh: 'ekb', otbor: 0, pack: 20, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Склад Мск', day: '2026-10-24', wh: 'msk', otbor: 0, pack: 198, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-24', wh: 'msk', otbor: 4, pack: 0, ret_wa: 0, ship: 0, ozon: 4, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-24', wh: 'ekb', otbor: 11, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 2, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-24', wh: 'spb', otbor: 27, pack: 0, ret_wa: 0, ship: 0, ozon: 22, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Ухолов Евгений', day: '2026-10-24', wh: 'msk', otbor: 14, pack: 132, ret_wa: 0, ship: 0, ozon: 13, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-24', wh: 'ekb', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Фурштатов Александр', day: '2026-10-24', wh: 'msk', otbor: 252, pack: 0, ret_wa: 0, ship: 0, ozon: 106, wb: 10, self: 1, ret_sup: 0, tk: 13, empty: 122 },
+    { fio: 'Черненко Лилия', day: '2026-10-24', wh: 'rst', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Шмелев Руслан', day: '2026-10-24', wh: 'msk', otbor: 242, pack: 0, ret_wa: 0, ship: 0, ozon: 202, wb: 22, self: 0, ret_sup: 0, tk: 18, empty: 0 },
+    { fio: 'Шпомерт Данил', day: '2026-10-24', wh: 'msk', otbor: 44, pack: 139, ret_wa: 0, ship: 0, ozon: 43, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-24', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 31, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Алиев Руслан', day: '2026-10-25', wh: 'spb', otbor: 28, pack: 0, ret_wa: 0, ship: 0, ozon: 18, wb: 5, self: 0, ret_sup: 0, tk: 3, empty: 2 },
+    { fio: 'Бландинский Роман', day: '2026-10-25', wh: 'spb', otbor: 85, pack: 96, ret_wa: 109, ship: 4, ozon: 30, wb: 2, self: 0, ret_sup: 0, tk: 0, empty: 53 },
+    { fio: 'Бокарев Михаил', day: '2026-10-25', wh: 'ekb', otbor: 17, pack: 45, ret_wa: 16, ship: 0, ozon: 9, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 3 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-25', wh: 'rst', otbor: 24, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 24 },
+    { fio: 'Говорунов Максим', day: '2026-10-25', wh: 'rst', otbor: 155, pack: 0, ret_wa: 0, ship: 7, ozon: 128, wb: 16, self: 0, ret_sup: 0, tk: 8, empty: 3 },
+    { fio: 'Иншаков Александр', day: '2026-10-25', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 1, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-25', wh: 'msk', otbor: 3, pack: 17, ret_wa: 11, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-25', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 2, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Киперку Александр', day: '2026-10-25', wh: 'rst', otbor: 28, pack: 33, ret_wa: 0, ship: 0, ozon: 17, wb: 5, self: 0, ret_sup: 1, tk: 5, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-25', wh: 'rst', otbor: 0, pack: 0, ret_wa: 136, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кочергин Кирилл', day: '2026-10-25', wh: 'msk', otbor: 54, pack: 151, ret_wa: 12, ship: 0, ozon: 44, wb: 4, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Лапсина Елена', day: '2026-10-25', wh: 'msk', otbor: 0, pack: 0, ret_wa: 244, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Нечипорук Ольга', day: '2026-10-25', wh: 'msk', otbor: 0, pack: 79, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Паршаков Игорь', day: '2026-10-25', wh: 'ekb', otbor: 114, pack: 27, ret_wa: 20, ship: 0, ozon: 69, wb: 13, self: 0, ret_sup: 0, tk: 9, empty: 23 },
+    { fio: 'Преображенский Алексей', day: '2026-10-25', wh: 'msk', otbor: 65, pack: 24, ret_wa: 0, ship: 0, ozon: 50, wb: 9, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-25', wh: 'msk', otbor: 4, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-25', wh: 'ekb', otbor: 0, pack: 44, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-25', wh: 'msk', otbor: 3, pack: 0, ret_wa: 0, ship: 0, ozon: 3, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Серанов Тимофей', day: '2026-10-25', wh: 'msk', otbor: 6, pack: 0, ret_wa: 0, ship: 0, ozon: 6, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Стулов Евгений', day: '2026-10-25', wh: 'msk', otbor: 1, pack: 0, ret_wa: 0, ship: 0, ozon: 1, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-25', wh: 'ekb', otbor: 84, pack: 0, ret_wa: 0, ship: 3, ozon: 2, wb: 2, self: 0, ret_sup: 0, tk: 1, empty: 79 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-25', wh: 'spb', otbor: 105, pack: 83, ret_wa: 61, ship: 0, ozon: 53, wb: 18, self: 0, ret_sup: 0, tk: 6, empty: 28 },
+    { fio: 'Третьяков Алексей', day: '2026-10-25', wh: 'spb', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 0, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-25', wh: 'ekb', otbor: 1, pack: 0, ret_wa: 74, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Ухолов Евгений', day: '2026-10-25', wh: 'msk', otbor: 76, pack: 254, ret_wa: 0, ship: 0, ozon: 62, wb: 5, self: 0, ret_sup: 0, tk: 9, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-25', wh: 'ekb', otbor: 101, pack: 98, ret_wa: 0, ship: 0, ozon: 64, wb: 12, self: 0, ret_sup: 0, tk: 7, empty: 18 },
+    { fio: 'Фурштатов Александр', day: '2026-10-25', wh: 'msk', otbor: 203, pack: 0, ret_wa: 0, ship: 0, ozon: 11, wb: 2, self: 2, ret_sup: 0, tk: 1, empty: 187 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-25', wh: 'spb', otbor: 37, pack: 0, ret_wa: 0, ship: 0, ozon: 30, wb: 5, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-25', wh: 'rst', otbor: 65, pack: 242, ret_wa: 0, ship: 0, ozon: 27, wb: 16, self: 0, ret_sup: 0, tk: 4, empty: 18 },
+    { fio: 'Шило Владислав', day: '2026-10-25', wh: 'msk', otbor: 7, pack: 0, ret_wa: 0, ship: 0, ozon: 5, wb: 1, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Шмелев Руслан', day: '2026-10-25', wh: 'msk', otbor: 182, pack: 0, ret_wa: 0, ship: 0, ozon: 68, wb: 13, self: 0, ret_sup: 0, tk: 13, empty: 88 },
+    { fio: 'Шпомерт Данил', day: '2026-10-25', wh: 'msk', otbor: 97, pack: 55, ret_wa: 135, ship: 0, ozon: 73, wb: 16, self: 0, ret_sup: 0, tk: 8, empty: 0 },
+    { fio: 'Ястребов Владислав', day: '2026-10-25', wh: 'msk', otbor: 72, pack: 0, ret_wa: 0, ship: 6, ozon: 58, wb: 8, self: 0, ret_sup: 0, tk: 6, empty: 0 },
+    { fio: 'Абсолямов Тимур', day: '2026-10-26', wh: 'spb', otbor: 83, pack: 29, ret_wa: 141, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 83 },
+    { fio: 'Аглетдинов Александр', day: '2026-10-26', wh: 'msk', otbor: 1, pack: 43, ret_wa: 70, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Анищенкова Ирина', day: '2026-10-26', wh: 'spb', otbor: 214, pack: 0, ret_wa: 0, ship: 3, ozon: 155, wb: 18, self: 0, ret_sup: 26, tk: 15, empty: 0 },
+    { fio: 'Бландинский Роман', day: '2026-10-26', wh: 'spb', otbor: 1, pack: 96, ret_wa: 75, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Богданов Алексей', day: '2026-10-26', wh: 'spb', otbor: 0, pack: 60, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Бокарев Михаил', day: '2026-10-26', wh: 'ekb', otbor: 114, pack: 96, ret_wa: 0, ship: 0, ozon: 86, wb: 23, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Вихлянцев Вадим', day: '2026-10-26', wh: 'rst', otbor: 2, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 1, tk: 0, empty: 0 },
+    { fio: 'Воробьев Евгений', day: '2026-10-26', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 13, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Говорунов Максим', day: '2026-10-26', wh: 'rst', otbor: 479, pack: 0, ret_wa: 0, ship: 17, ozon: 381, wb: 61, self: 0, ret_sup: 0, tk: 32, empty: 5 },
+    { fio: 'Дроботова Наталья', day: '2026-10-26', wh: 'rst', otbor: 0, pack: 182, ret_wa: 0, ship: 8, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Иншаков Александр', day: '2026-10-26', wh: 'msk', otbor: 13, pack: 604, ret_wa: 0, ship: 0, ozon: 13, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Исайкин Никита', day: '2026-10-26', wh: 'msk', otbor: 7, pack: 113, ret_wa: 0, ship: 0, ozon: 4, wb: 1, self: 0, ret_sup: 0, tk: 2, empty: 0 },
+    { fio: 'Карелин Александр', day: '2026-10-26', wh: 'msk', otbor: 747, pack: 0, ret_wa: 0, ship: 6, ozon: 577, wb: 121, self: 0, ret_sup: 0, tk: 49, empty: 0 },
+    { fio: 'Киперку Александр', day: '2026-10-26', wh: 'rst', otbor: 14, pack: 104, ret_wa: 0, ship: 0, ozon: 8, wb: 1, self: 0, ret_sup: 3, tk: 2, empty: 0 },
+    { fio: 'Ковалева Галина', day: '2026-10-26', wh: 'rst', otbor: 0, pack: 0, ret_wa: 126, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кольгина Ирина', day: '2026-10-26', wh: 'msk', otbor: 0, pack: 0, ret_wa: 235, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Кондратьев Максим', day: '2026-10-26', wh: 'ekb', otbor: 537, pack: 0, ret_wa: 0, ship: 0, ozon: 426, wb: 81, self: 1, ret_sup: 0, tk: 29, empty: 0 },
+    { fio: 'Лазарев Евгений', day: '2026-10-26', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 23, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Лисицын Антон', day: '2026-10-26', wh: 'msk', otbor: 155, pack: 0, ret_wa: 0, ship: 0, ozon: 134, wb: 16, self: 0, ret_sup: 0, tk: 5, empty: 0 },
+    { fio: 'Ляпина Лариса', day: '2026-10-26', wh: 'msk', otbor: 0, pack: 846, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Мочалин Алексей', day: '2026-10-26', wh: 'msk', otbor: 54, pack: 0, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 24, tk: 0, empty: 30 },
+    { fio: 'Паршаков Игорь', day: '2026-10-26', wh: 'ekb', otbor: 245, pack: 51, ret_wa: 0, ship: 0, ozon: 193, wb: 27, self: 2, ret_sup: 0, tk: 23, empty: 0 },
+    { fio: 'Пухов Денис', day: '2026-10-26', wh: 'msk', otbor: 225, pack: 0, ret_wa: 0, ship: 0, ozon: 196, wb: 11, self: 0, ret_sup: 0, tk: 18, empty: 0 },
+    { fio: 'Ржанова Елена', day: '2026-10-26', wh: 'ekb', otbor: 0, pack: 423, ret_wa: 0, ship: 0, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Семенов Виталий', day: '2026-10-26', wh: 'msk', otbor: 90, pack: 126, ret_wa: 0, ship: 0, ozon: 64, wb: 16, self: 0, ret_sup: 0, tk: 9, empty: 1 },
+    { fio: 'Серанов Тимофей', day: '2026-10-26', wh: 'msk', otbor: 9, pack: 0, ret_wa: 0, ship: 0, ozon: 9, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 },
+    { fio: 'Тагильцев Владислав', day: '2026-10-26', wh: 'ekb', otbor: 130, pack: 0, ret_wa: 0, ship: 28, ozon: 103, wb: 18, self: 0, ret_sup: 0, tk: 9, empty: 0 },
+    { fio: 'Тарабрин Владислав', day: '2026-10-26', wh: 'spb', otbor: 90, pack: 62, ret_wa: 22, ship: 19, ozon: 73, wb: 9, self: 0, ret_sup: 0, tk: 8, empty: 0 },
+    { fio: 'Третьяков Алексей', day: '2026-10-26', wh: 'spb', otbor: 32, pack: 233, ret_wa: 0, ship: 0, ozon: 28, wb: 3, self: 0, ret_sup: 0, tk: 0, empty: 1 },
+    { fio: 'Третьякова Евангелина', day: '2026-10-26', wh: 'ekb', otbor: 5, pack: 335, ret_wa: 112, ship: 0, ozon: 0, wb: 0, self: 1, ret_sup: 0, tk: 0, empty: 4 },
+    { fio: 'Ухолов Евгений', day: '2026-10-26', wh: 'msk', otbor: 65, pack: 376, ret_wa: 0, ship: 0, ozon: 57, wb: 4, self: 0, ret_sup: 0, tk: 4, empty: 0 },
+    { fio: 'Фролов Дмитрий', day: '2026-10-26', wh: 'ekb', otbor: 17, pack: 286, ret_wa: 0, ship: 0, ozon: 12, wb: 4, self: 0, ret_sup: 0, tk: 1, empty: 0 },
+    { fio: 'Чевозерова Наталья', day: '2026-10-26', wh: 'spb', otbor: 157, pack: 0, ret_wa: 0, ship: 0, ozon: 131, wb: 8, self: 0, ret_sup: 4, tk: 14, empty: 0 },
+    { fio: 'Черненко Лилия', day: '2026-10-26', wh: 'rst', otbor: 10, pack: 250, ret_wa: 0, ship: 0, ozon: 5, wb: 2, self: 0, ret_sup: 0, tk: 3, empty: 0 },
+    { fio: 'Шило Владислав', day: '2026-10-26', wh: 'msk', otbor: 508, pack: 0, ret_wa: 0, ship: 0, ozon: 394, wb: 73, self: 2, ret_sup: 0, tk: 38, empty: 1 },
+    { fio: 'Ястребов Владислав', day: '2026-10-26', wh: 'msk', otbor: 0, pack: 0, ret_wa: 0, ship: 5, ozon: 0, wb: 0, self: 0, ret_sup: 0, tk: 0, empty: 0 }
+];
+
+function fmt(n) { return n.toLocaleString("ru-RU"); }
+
+function fillDays() {
+  const sel = document.getElementById("day");
+  sel.innerHTML = DAYS.map(d => '<option value="' + d + '">' + d.split("-").reverse().join(".") + "</option>").join("");
+  sel.value = DAYS.includes(DEFAULT_DAY) ? DEFAULT_DAY : DAYS[0];
+}
+
+function fillOps() {
+  const sel = document.getElementById("op");
+  sel.innerHTML = '<option value="all">Все операции</option>' +
+    OPS.map(([k, n]) => '<option value="' + k + '">' + n + "</option>").join("");
+}
+
+function fillWho() {
+  const wh = document.getElementById("wh").value;
+  const names = [...new Set(PEOPLE.filter(p => wh === "all" || p.wh === wh || !p.wh).map(p => p.fio))]
+    .sort((a, b) => a.localeCompare(b, "ru"));
+  const sel = document.getElementById("who");
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">Все сотрудники</option>' +
+    names.map(n => '<option value="' + n + '">' + n + "</option>").join("");
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+  else if (DEFAULT_WHO && [...sel.options].some(o => o.value === DEFAULT_WHO)) sel.value = DEFAULT_WHO;
+}
+
+function selectedOps() {
+  const v = document.getElementById("op").value;
+  return v === "all" ? OPS : OPS.filter(([k]) => k === v);
+}
+
+const opPick = {};
+
+function bestOp(p) {
+  let best = OPS[0][0], max = -1;
+  for (const [k] of OPS) {
+    if ((p[k] || 0) > max) { max = p[k] || 0; best = k; }
+  }
+  return best;
+}
+
+function rowOp(p) {
+  const header = document.getElementById("op").value;
+  if (header !== "all") return header;
+  if (opPick[p.fio] === "all") return "all";
+  if (opPick[p.fio] && OPS.some(([k]) => k === opPick[p.fio])) return opPick[p.fio];
+  return bestOp(p);
+}
+
+function cumul(fio, op, untilDay) {
+  return PEOPLE.filter(x => x.fio === fio && x.day <= untilDay)
+    .reduce((s, x) => s + (x[op] || 0), 0);
+}
+
+function bindOpPicks() {
+  document.querySelectorAll(".op-pick").forEach(sel => {
+    sel.addEventListener("change", () => {
+      opPick[sel.dataset.fio] = sel.value;
+      render();
+    });
+  });
+}
+
+function rowOpOrAll(p) {
+  const header = document.getElementById("op").value;
+  if (header !== "all") return header;
+  if (opPick[p.fio] === "all") return "all";
+  if (opPick[p.fio] && OPS.some(([k]) => k === opPick[p.fio])) return opPick[p.fio];
+  return "all";
+}
+
+function factOf(p, op) {
+  if (op === "all") return OPS.reduce((s, [k]) => s + (p[k] || 0), 0);
+  return p[op] || 0;
+}
+
+function planOf(p, op) {
+  if (op !== "all") return normOf(p.wh, op);
+  const active = OPS.filter(([k]) => (p[k] || 0) > 0);
+  if (!active.length) return normOf(p.wh, 'otbor');
+  return active.reduce((s, [k]) => s + normOf(p.wh, k), 0);
+}
+
+function opSelect(p, chosen, withAll) {
+  let html = '<select class="op-pick" data-fio="' + p.fio + '">';
+  if (withAll) {
+    html += '<option value="all"' + (chosen === "all" ? " selected" : "") + ">Все операции</option>";
+  }
+  for (const [k, name] of OPS) {
+    html += '<option value="' + k + '"' + (k === chosen ? " selected" : "") + ">" + name + "</option>";
+  }
+  return html + "</select>";
+}
+
+function dayRows() {
+  const day = document.getElementById("day").value;
+  const who = document.getElementById("who").value;
+  const wh = document.getElementById("wh").value;
+  return PEOPLE.filter(p => p.day === day && (who === "all" || p.fio === who)
+    && (wh === "all" || p.wh === wh || !p.wh));
+}
+
+function heatBar(val, max) {
+  if (!val || !max) return '<div class="track"></div>';
+  const pct = Math.max(3, Math.round(val / max * 100));
+  return '<div class="track"><div class="clip" style="width:' + pct +
+    '%"><div class="grad" style="width:' + (10000 / pct).toFixed(2) + '%"></div></div></div>';
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+}
+
+function opName(op) {
+  if (op === "all") return "все операции";
+  const hit = OPS.find(([k]) => k === op);
+  return hit ? hit[1] : op;
+}
+
+function bindFacts() {
+  document.querySelectorAll("td.fact").forEach(td => {
+    td.addEventListener("click", () => openLines(td.dataset));
+  });
+  const x = document.getElementById("dlg-x");
+  const dlg = document.getElementById("dlg");
+  if (x) x.onclick = () => dlg.setAttribute("hidden", "");
+  if (dlg) dlg.addEventListener("click", ev => { if (ev.target === dlg) dlg.setAttribute("hidden", ""); });
+}
+
+async function openLines(ds) {
+  const dlg = document.getElementById("dlg");
+  const title = document.getElementById("dlg-title");
+  const body = document.getElementById("dlg-body");
+  if (!dlg) return;
+  title.textContent = ds.fio + " · " + opName(ds.op) + " · " + ds.day.split("-").reverse().join(".");
+  body.innerHTML = '<p class="muted">Открываю документы…</p>';
+  dlg.removeAttribute("hidden");
+  const q = new URLSearchParams({
+    wh: ds.wh || document.getElementById("wh").value,
+    day: ds.day,
+    who: ds.fio,
+    op: ds.op,
+  });
+  try {
+    const r = await fetch("/lines?" + q.toString());
+    if (!r.ok) throw new Error("нет ответа");
+    const data = await r.json();
+    const rows = data.rows || [];
+    if (!rows.length) {
+      body.innerHTML = '<p class="muted">' + esc(data.note || "Строк нет.") + "</p>";
+      return;
+    }
+    let html = '<div class="wrap"><table class="pf"><thead><tr>';
+    html += "<th>Время</th><th>Операция</th><th>Документ</th><th>Склад</th><th>Зона</th><th>Шт</th></tr></thead><tbody>";
+    for (const x of rows) {
+      html += "<tr><td>" + esc(x.time || "—") + "</td><td>" + esc(x.op_name || "") + "</td>";
+      html += "<td>" + esc(x.number || "—") + "</td><td>" + esc(x.warehouse || "") + "</td>";
+      html += "<td>" + esc(x.zone || "—") + "</td><td class='n'>" + (x.qty != null ? fmt(x.qty) : "—") + "</td></tr>";
+    }
+    html += "</tbody></table></div>";
+    if (data.note) html += '<p class="muted">' + esc(data.note) + "</p>";
+    body.innerHTML = html;
+  } catch (e) {
+    body.innerHTML = '<p class="muted">Строки открываются из формы отчёта (реплика 1С). Запусти запустить.bat и собери отчёт ещё раз.</p>';
+  }
+}
+
+function panel(key, name, people) {
+  const rows = people.filter(p => p[key] > 0).sort((a, b) => b[key] - a[key]);
+  if (!rows.length) return "";
+  const max = Math.max(...rows.map(p => p[key]));
+  const sum = rows.reduce((s, p) => s + p[key], 0);
+  const avg = sum / rows.length;
+  const wh = document.getElementById("wh").value;
+  const boardNorm = normOf(wh === "all" ? null : wh, key);
+  const ok = avg >= boardNorm;
+  const goalLabel = wh === "all"
+    ? ("ЦЕЛЬ: по складам")
+    : ("ЦЕЛЬ: " + boardNorm);
+  let html = '<section class="dash"><h2>' + name + '</h2>';
+  html += '<div class="goal">' + goalLabel + '</div><div class="list">';
+  for (const p of rows) {
+    const n = normOf(p.wh, key);
+    html += '<div class="row"><span class="name">' + p.fio + '</span>' +
+      heatBar(p[key], max) +
+      '<span class="num' + (p[key] < n ? ' low' : '') + '">' + fmt(p[key]) + '</span></div>';
+  }
+  html += '</div>';
+  html += '<div class="prod ' + (ok ? 'ok' : 'bad') + '"><span>Текущая производительность</span><b>' +
+    fmt(Math.round(avg * 10) / 10) + '</b></div><div class="chips">';
+  if (key === "otbor") {
+    for (const [zk, zn] of ZONES) {
+      const zsum = people.reduce((s, p) => s + (p[zk] || 0), 0);
+      if (zsum) html += '<div class="chip">' + zn + ': ' + fmt(zsum) + '</div>';
+    }
+  }
+  html += '<div class="chip tot">Всего: ' + fmt(sum) + '</div></div></section>';
+  return html;
+}
+
+
+function render() {
+  updateCap();
+  const app = document.getElementById("app");
+  const rows = dayRows();
+  const ops = selectedOps();
+  if (!rows.length) {
+    app.innerHTML = '<p class="empty">За этот день по выбранному сотруднику цифр нет.</p>';
+    return;
+  }
+  let html = '<h2 class="sec">По операциям</h2>';
+  let board = '<div class="board' + (ops.length === 1 ? " one" : "") + '">';
+  for (const [k, name] of ops) board += panel(k, name, rows);
+  board += "</div>";
+  html += board.includes("dash") ? board : '<p class="empty">По этой операции за день цифр нет.</p>';
+  html += '<h2 class="sec">План и факт по сотруднику</h2>';
+  let shiftSum = 0, planSum = 0;
+  html += '<div class="wrap"><table class="pf"><thead><tr>';
+  html += '<th class="fio">ФИО</th><th>Операция</th>';
+  html += '<th>План на день, шт</th><th>План на час, шт</th>';
+  html += '<th>Факт за последний час</th><th>Всего сделано</th>';
+  html += '<th>Выполнение смены, %</th></tr></thead><tbody>';
+  for (const p of rows) {
+    const op = rowOp(p);
+    const shift = factOf(p, op);
+    const planDay = planOf(p, op);
+    let planHour;
+    if (op !== "all") {
+      planHour = planHourOf(p.wh, op);
+    } else {
+      const active = OPS.filter(([k]) => (p[k] || 0) > 0);
+      planHour = active.length
+        ? active.reduce((s, [k]) => s + planHourOf(p.wh, k), 0)
+        : planHourOf(p.wh, "otbor");
+    }
+    const pct = planDay ? Math.round(shift / planDay * 1000) / 10 : 0;
+    shiftSum += shift;
+    planSum += planDay;
+    html += '<tr><td class="fio">' + p.fio + '</td><td>' + opSelect(p, op, true) + '</td>';
+    html += '<td class="n">' + fmt(planDay) + '</td><td class="n">' + fmt(planHour) + '</td>';
+    html += '<td class="n later">—</td>';
+    html += '<td class="n fact' + (shift < planDay ? " low" : " ok") + '" data-fio="' + esc(p.fio) +
+      '" data-wh="' + esc(p.wh || WH_KEY) + '" data-day="' + esc(p.day) + '" data-op="' + esc(op) + '">' +
+      fmt(shift) + "</td>";
+    html += '<td class="n pct' + (pct >= 100 ? " ok" : pct < 80 ? " low" : "") + '">' +
+      pct.toLocaleString("ru-RU") + "%</td></tr>";
+  }
+  const pctAll = planSum ? Math.round(shiftSum / planSum * 1000) / 10 : 0;
+  html += '</tbody><tfoot><tr><td class="fio">Итого</td><td></td>';
+  html += '<td class="n">' + fmt(planSum) + '</td><td class="n"></td>';
+  html += '<td class="n later">—</td><td class="n">' + fmt(shiftSum) + '</td>';
+  html += '<td class="n pct">' + pctAll.toLocaleString("ru-RU") + "%</td></tr></tfoot></table></div>";
+  html += '<p class="muted">Всего сделано — факт за день к выгрузке, клик открывает документы. Отбор и отгрузка — 1С, упаковка и возврат — живой отчёт WA. Факт за час — когда будет лог.</p>';
+  html += '<p class="muted">Дальше: от среднего Ромы — предварительный план, в отчёте рядом факт. Обновление каждые 30 минут за день. Накопительно по сотруднику — сколько товаров обработал.</p>';
+  app.innerHTML = html;
+  bindOpPicks();
+  bindFacts();
+}
+
+fillDays();
+fillOps();
+document.getElementById("wh").value = WH_KEY;
+fillWho();
+for (const id of ["wh", "day", "op", "who"]) {
+  document.getElementById(id).addEventListener("change", () => {
+    if (id === "wh") fillWho();
+    render();
+  });
+}
+render();
+</script>
+</body>
+</html>

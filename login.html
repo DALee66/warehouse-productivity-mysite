@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход — производительность склада</title>
+  <style>
+    :root {
+      --bg:#07080a; --panel:#101214; --line:#1c2026; --muted:#8b93a1;
+      --text:#e8edf4; --accent:#3b82f6; --bad:#e23b3b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg);
+      padding:20px;
+    }
+    .card {
+      width:100%; max-width:400px; background:var(--panel); border:1px solid #15181c;
+      border-radius:12px; padding:22px 20px 20px;
+    }
+    h1 { margin:0 0 6px; font-size:18px; font-weight:650; }
+    .muted { color:var(--muted); font-size:13px; margin:0 0 18px; }
+    label { display:block; font-size:11px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; margin:0 0 4px; }
+    input {
+      width:100%; font:14px "Segoe UI", sans-serif; padding:10px 12px; margin-bottom:12px;
+      border:1px solid #2a3038; border-radius:6px; background:#161a20; color:var(--text);
+    }
+    button {
+      width:100%; margin-top:6px; font:14px "Segoe UI", sans-serif; font-weight:600;
+      padding:10px 14px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer;
+    }
+    button:hover { filter:brightness(1.08); }
+    .err {
+      display:none; margin:0 0 12px; padding:8px 10px; border-radius:8px;
+      background:#1f1212; color:#fca5a5; border:1px solid #7f1d1d; font-size:13px;
+    }
+    .err.show { display:block; }
+    .hint {
+      margin-top:14px; padding-top:12px; border-top:1px solid var(--line);
+      color:var(--muted); font-size:12px; line-height:1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Вход</h1>
+    <p class="muted">Доступ к табло и настройкам производительности склада</p>
+    <div id="err" class="err" role="alert">Неверный логин или пароль</div>
+    <form id="form" autocomplete="on">
+      <label for="login">Логин</label>
+      <input id="login" name="username" type="text" required autofocus>
+      <label for="password">Пароль</label>
+      <input id="password" name="password" type="password" required>
+      <button type="submit">Войти</button>
+    </form>
+    <div class="hint">
+      <div><strong>admin</strong> / admin — табло и настройки</div>
+      <div><strong>user</strong> / user — только табло</div>
+    </div>
+  </div>
+  <script src="productivity-settings.js"></script>
+  <script>
+    const S = window.WhProductivitySettings;
+    const params = new URLSearchParams(location.search);
+    let next = params.get('next') || 'sample-report.html';
+    if (next === 'settings.html' && S.isAuthenticated() && !S.isAdmin()) {
+      next = 'sample-report.html';
+    }
+    if (S.isAuthenticated()) {
+      location.replace(next);
+    }
+    document.getElementById('form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const login = document.getElementById('login').value.trim();
+      const password = document.getElementById('password').value;
+      const err = document.getElementById('err');
+      if (!S.login(login, password)) {
+        err.classList.add('show');
+        return;
+      }
+      let dest = next;
+      if (dest === 'settings.html' && !S.isAdmin()) dest = 'sample-report.html';
+      location.replace(dest);
+    });
+  </script>
+</body>
+</html>

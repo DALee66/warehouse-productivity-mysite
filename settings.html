@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Настройки — производительность склада</title>
+  <style>
+    :root {
+      --bg:#07080a; --panel:#101214; --line:#1c2026; --muted:#8b93a1;
+      --text:#e8edf4; --goal:#21c45a; --bad:#e23b3b; --accent:#3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
+    header {
+      padding:14px 18px; border-bottom:1px solid var(--line);
+      display:flex; flex-wrap:wrap; gap:12px; align-items:center;
+      position:sticky; top:0; background:var(--bg); z-index:5;
+    }
+    h1 { margin:0; font-size:18px; font-weight:650; flex:1 1 240px; }
+    nav { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    nav a, nav button.linkish {
+      color:#93c5fd; text-decoration:none; font-size:13px;
+      padding:7px 10px; border:1px solid #1e3a5f; border-radius:6px; background:#0f172a;
+      cursor:pointer; font:13px "Segoe UI", system-ui, sans-serif;
+    }
+    nav a:hover, nav button.linkish:hover { background:#172554; }
+    main { padding:16px 18px 40px; max-width:1180px; }
+    .card {
+      background:var(--panel); border:1px solid #15181c; border-radius:10px;
+      padding:14px 16px; margin-bottom:14px;
+    }
+    .card h2 { margin:0 0 10px; font-size:15px; }
+    .muted { color:var(--muted); font-size:13px; margin:0 0 12px; }
+    input[type="number"], input[type="time"] {
+      font:14px "Segoe UI", sans-serif; padding:7px 8px;
+      border:1px solid #2a3038; border-radius:6px; background:#161a20; color:var(--text);
+    }
+    input[type="number"] { width:88px; }
+    .wrap { overflow:auto; border:1px solid #15181c; border-radius:8px; }
+    table { width:100%; border-collapse:collapse; min-width:980px; }
+    th, td { border-bottom:1px solid #1a1e24; padding:10px 8px; text-align:left; vertical-align:middle; }
+    th { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; white-space:nowrap; }
+    th.op { text-align:center; }
+    td.wh { font-weight:600; min-width:140px; position:sticky; left:0; background:var(--panel); }
+    td.n { text-align:center; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    button {
+      font:14px "Segoe UI", sans-serif; padding:8px 14px; border-radius:6px; border:0; cursor:pointer;
+    }
+    button.primary { background:var(--accent); color:#fff; font-weight:600; }
+    button.ghost { background:#1a1e24; color:var(--text); }
+    .flash {
+      display:none; margin:0 0 12px; padding:10px 12px; border-radius:8px;
+      background:#052e16; color:#bbf7d0; border:1px solid #14532d;
+    }
+    .flash.show { display:block; }
+    .userpill {
+      font-size:12px; color:#86efac; background:#052e16; border:1px solid #14532d;
+      border-radius:999px; padding:4px 10px;
+    }
+  </style>
+</head>
+<body>
+  <script src="productivity-settings.js"></script>
+  <script>
+    if (!window.WhProductivitySettings.requireAuth('login.html', { adminOnly: true })) {
+      document.write('');
+      throw new Error('auth redirect');
+    }
+  </script>
+  <header>
+    <h1>Настройки производительности склада</h1>
+    <span class="userpill" id="user-pill">admin</span>
+    <nav>
+      <a href="sample-report.html">← К табло</a>
+      <button type="button" class="linkish" id="btn-logout">Выйти</button>
+    </nav>
+  </header>
+  <main>
+    <div id="flash" class="flash" role="status"></div>
+
+    <section class="card">
+      <h2>Цели: склад × процесс</h2>
+      <p class="muted">
+        Для каждого склада задайте <strong>норму на день (шт)</strong> по процессам:
+        отбор, упаковка, приёмка возвратов, отгрузка.<br>
+        <strong>Время отгрузки машины</strong> — одно на склад (до HH:MM).
+      </p>
+      <div class="wrap">
+        <table>
+          <thead>
+            <tr id="head-row"></tr>
+          </thead>
+          <tbody id="wh-rows"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="btn-save">Сохранить</button>
+        <button type="button" class="ghost" id="btn-reset">Сбросить к 80 / 18:00</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const S = window.WhProductivitySettings;
+    const headEl = document.getElementById('head-row');
+    const rowsEl = document.getElementById('wh-rows');
+    const flash = document.getElementById('flash');
+    const sess = S.getSession();
+    document.getElementById('user-pill').textContent = sess ? (sess.login + ' · ' + sess.role) : 'admin';
+
+    function showFlash(text) {
+      flash.textContent = text;
+      flash.classList.add('show');
+      setTimeout(() => flash.classList.remove('show'), 2500);
+    }
+
+    function renderHead() {
+      headEl.innerHTML =
+        '<th>Склад</th>' +
+        S.PROCESSES.map(p => `<th class="op">${p.name}, шт</th>`).join('') +
+        '<th>Время отгрузки машины</th>';
+    }
+
+    function renderRows() {
+      const settings = S.loadSettings();
+      rowsEl.innerHTML = S.WAREHOUSES.map(wh => {
+        const row = settings.warehouses[wh.id];
+        const normCells = S.PROCESSES.map(p =>
+          `<td class="n"><input type="number" min="1" step="1" data-op="${p.id}" value="${row.norms[p.id]}"></td>`
+        ).join('');
+        return `<tr data-wh="${wh.id}">
+          <td class="wh">${wh.name}</td>
+          ${normCells}
+          <td><input type="time" data-field="shipBy" value="${row.shipBy}"></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function readFormSettings() {
+      const settings = S.loadSettings();
+      rowsEl.querySelectorAll('tr[data-wh]').forEach(tr => {
+        const id = tr.dataset.wh;
+        const norms = {};
+        S.PROCESSES.forEach(p => {
+          const v = Number(tr.querySelector(`[data-op="${p.id}"]`).value);
+          norms[p.id] = Number.isFinite(v) && v > 0 ? Math.round(v) : S.DEFAULTS.defaultNormDay;
+        });
+        const shipBy = tr.querySelector('[data-field="shipBy"]').value || S.DEFAULTS.defaultShipBy;
+        settings.warehouses[id] = { shipBy, norms };
+      });
+      return settings;
+    }
+
+    document.getElementById('btn-logout').onclick = () => {
+      S.logout();
+      location.replace('login.html');
+    };
+    document.getElementById('btn-save').onclick = () => {
+      S.saveSettings(readFormSettings());
+      showFlash('Сохранено. Табло использует нормы склад × процесс.');
+    };
+    document.getElementById('btn-reset').onclick = () => {
+      const settings = S.loadSettings();
+      for (const wh of S.WAREHOUSES) {
+        const norms = {};
+        S.PROCESSES.forEach(p => { norms[p.id] = S.DEFAULTS.defaultNormDay; });
+        settings.warehouses[wh.id] = { shipBy: S.DEFAULTS.defaultShipBy, norms };
+      }
+      S.saveSettings(settings);
+      renderRows();
+      showFlash('Сброшено: 80 шт по всем процессам / 18:00');
+    };
+
+    renderHead();
+    renderRows();
+  </script>
+</body>
+</html>
