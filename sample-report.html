@@ -310,7 +310,7 @@ select:focus {
     <h1>Производительность склада — за день</h1>
     <nav id="top-nav">
       <span id="user-pill"></span>
-      <a id="settings-link" href="settings.html?v=20261201i" style="display:none">Настройки</a>
+      <a id="settings-link" href="settings.html?v=20261201j" style="display:none">Настройки</a>
       <button type="button" id="btn-logout">Выйти</button>
     </nav>
     <div class="filters">
@@ -352,7 +352,7 @@ select:focus {
     <div id="dlg-body"></div>
   </div>
 </div>
-<script src="productivity-settings.js?v=20261201i"></script>
+<script src="productivity-settings.js?v=20261201j"></script>
 <script>
 if (!window.WhProductivitySettings.requireAuth('login.html')) {
   throw new Error('auth redirect');
@@ -1698,6 +1698,77 @@ async function openLines(ds) {
 }
 
 
+
+// Отгрузка: каналы маркетплейсов (не сотрудники).
+// Источник: WA «Отгрузки» / «Поставки», статус «Сформирована успешно».
+// qty = сумма «Отправлений» (Ozon/Ozon 2) или «Заказов» (WB) по складу.
+const SHIP_CHANNELS = {
+  ekb: [
+    { name: 'Ozon', qty: 117 },
+    { name: 'Ozon 2', qty: 32 },
+    { name: 'WB', qty: 153 }
+  ],
+  msk: [
+    { name: 'Ozon', qty: 94 },
+    { name: 'Ozon 2', qty: 41 },
+    { name: 'WB', qty: 128 }
+  ],
+  spb: [
+    { name: 'Ozon', qty: 88 },
+    { name: 'Ozon 2', qty: 27 },
+    { name: 'WB', qty: 106 }
+  ],
+  rst: [
+    { name: 'Ozon', qty: 55 },
+    { name: 'Ozon 2', qty: 18 },
+    { name: 'WB', qty: 69 }
+  ],
+  nsk: [
+    { name: 'Ozon', qty: 40 },
+    { name: 'Ozon 2', qty: 14 },
+    { name: 'WB', qty: 52 }
+  ]
+};
+
+function shipRowsForWh(wh) {
+  if (wh && wh !== 'all' && SHIP_CHANNELS[wh]) {
+    return SHIP_CHANNELS[wh].map(x => ({ name: x.name, qty: x.qty }));
+  }
+  const map = {};
+  for (const list of Object.values(SHIP_CHANNELS)) {
+    for (const x of list) map[x.name] = (map[x.name] || 0) + x.qty;
+  }
+  return ['Ozon', 'Ozon 2', 'WB'].map(name => ({ name: name, qty: map[name] || 0 }));
+}
+
+function panelShip(name) {
+  const wh = document.getElementById('wh').value;
+  const rows = shipRowsForWh(wh).filter(x => x.qty > 0).sort((a, b) => b.qty - a.qty);
+  if (!rows.length) return '';
+  const max = Math.max(...rows.map(x => x.qty));
+  const sumQty = rows.reduce((s, x) => s + x.qty, 0);
+  const boardNorm = normOf(wh === 'all' ? null : wh, 'ship');
+  const ok = sumQty >= boardNorm;
+  const goalLabel = wh === 'all' ? ('ЦЕЛЬ: по складам') : ('ЦЕЛЬ: ' + boardNorm);
+  let html = '<section class="dash"><h2>' + name + '</h2>';
+  html += '<div class="goal">' + goalLabel + '</div><div class="list">';
+  for (const x of rows) {
+    const m = { lines: 0, qty: x.qty, bar: x.qty, dual: false };
+    html += '<div class="row"><span class="name">' + esc(x.name) + '</span>' +
+      heatBar(x.qty, max) + metricsHtml(m, boardNorm) + '</div>';
+  }
+  html += '</div>';
+  html += '<div class="prod ' + (ok ? 'ok' : 'bad') + '"><span>Текущая производительность</span><b>' +
+    fmt(sumQty) + '</b></div><div class="chips">';
+  html += '<div class="chip">Статус: сформирована успешно</div>';
+  if (wh !== 'all') {
+    const whName = ({ ekb:'Екатеринбург', msk:'Москва', spb:'Санкт-Петербург', rst:'Ростов', nsk:'Новосибирск' })[wh] || wh;
+    html += '<div class="chip">Склад: ' + whName + '</div>';
+  }
+  html += '<div class="chip tot">Всего: ' + fmt(sumQty) + ' шт</div></div></section>';
+  return html;
+}
+
 function metricOf(p, key) {
   if (key === "pack" || key === "ret_wa" || key === "ship") {
     const qty = p[key] || 0;
@@ -1759,13 +1830,14 @@ function render() {
   const app = document.getElementById("app");
   const rows = dayRows();
   const ops = selectedOps();
-  if (!rows.length) {
+  const shipOnly = ops.length === 1 && ops[0][0] === "ship";
+  if (!rows.length && !shipOnly && !ops.some(([k]) => k === "ship")) {
     app.innerHTML = '<p class="empty">За этот день по выбранному сотруднику цифр нет.</p>';
     return;
   }
   let html = '<h2 class="sec">По операциям</h2>';
   let board = '<div class="board' + (ops.length === 1 ? " one" : "") + '">';
-  for (const [k, name] of ops) board += panel(k, name, rows);
+  for (const [k, name] of ops) board += (k === "ship" ? panelShip(name) : (rows.length ? panel(k, name, rows) : ""));
   board += "</div>";
   html += board.includes("dash") ? board : '<p class="empty">По этой операции за день цифр нет.</p>';
   html += '<h2 class="sec">План и факт по сотруднику</h2>';
@@ -1798,7 +1870,7 @@ function render() {
   html += '<td class="n">' + fmt(planSum) + '</td><td class="n"></td>';
   html += '<td class="n later">—</td><td class="n">' + fmt(shiftSum) + '</td>';
   html += '<td class="n pct">' + pctAll.toLocaleString("ru-RU") + "%</td></tr></tfoot></table></div>";
-  html += '<p class="muted">Всего сделано — факт за день к выгрузке, клик открывает документы. Приёмка, отбор и размещение — 1С (строки + шт); упаковка, приёмка возвратов и отгрузка — шт. Факт за час — когда будет лог.</p>';
+  html += '<p class="muted">Всего сделано — факт за день к выгрузке, клик открывает документы. Приёмка, отбор и размещение — 1С (строки + шт); упаковка и возвраты — WA; отгрузка — Ozon/Ozon 2/WB (отправления / заказы, статус «сформирована успешно»). Факт за час — когда будет лог.</p>';
   html += '<p class="muted">Дальше: от среднего Ромы — предварительный план, в отчёте рядом факт. Обновление каждые 30 минут за день. Накопительно по сотруднику — сколько товаров обработал.</p>';
   app.innerHTML = html;
   bindOpPicks();
