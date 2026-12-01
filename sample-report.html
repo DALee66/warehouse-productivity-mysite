@@ -12,13 +12,15 @@
 }
 * { box-sizing: border-box; }
 body { margin:0; font:14px/1.35 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
-header {
+#page-header {
   padding:12px 16px 8px; padding-top:max(12px, env(safe-area-inset-top));
   border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px 20px;
   align-items:flex-end; position:sticky; top:0; z-index:5; background:var(--bg);
 }
+.header-compact { display:none; }
+.header-collapse-btn { display:none; }
 h2.sec { font-size:16px; margin:16px 8px 8px; font-weight:700; }
-header h1 { font-size:18px; margin:0; font-weight:650; flex:1 1 220px; }
+#page-header h1 { font-size:18px; margin:0; font-weight:650; flex:1 1 220px; }
 #top-nav { margin-left:auto; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 #top-nav a, #top-nav button {
   color:#93c5fd; font-size:13px; text-decoration:none; padding:10px 12px;
@@ -128,9 +130,38 @@ td.n.fact:hover, .fact:hover { color:#fff; }
 
 @media (max-width:860px) {
   .board { grid-template-columns:1fr; }
-  header h1 { font-size:16px; flex-basis:100%; }
+  #page-header {
+    gap:8px; padding:8px 12px;
+    padding-top:max(8px, env(safe-area-inset-top));
+  }
+  #page-header h1 { font-size:16px; flex-basis:100%; }
   #top-nav { margin-left:0; width:100%; }
   #top-nav a, #top-nav button { flex:1 1 auto; justify-content:center; }
+  .header-body {
+    display:flex; flex-wrap:wrap; gap:12px 20px; align-items:flex-end; width:100%;
+  }
+  .header-collapse-btn {
+    display:inline-flex; align-items:center; justify-content:center; width:100%;
+    margin-top:4px; min-height:40px; border:1px solid #2a3038; border-radius:8px;
+    background:#12161c; color:#c5ccd6; font:13px "Segoe UI", system-ui, sans-serif; cursor:pointer;
+  }
+  .header-compact {
+    display:none; width:100%; align-items:center; gap:8px;
+  }
+  .header-compact .summary {
+    flex:1; min-width:0; font-size:12px; color:#c5ccd6;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .header-compact .expand-btn {
+    flex:0 0 auto; min-height:40px; padding:8px 12px; border:1px solid #1e3a5f;
+    border-radius:8px; background:#0f172a; color:#93c5fd; cursor:pointer;
+    font:13px "Segoe UI", system-ui, sans-serif;
+  }
+  #page-header.is-collapsed {
+    padding-bottom:8px;
+  }
+  #page-header.is-collapsed .header-body { display:none; }
+  #page-header.is-collapsed .header-compact { display:flex; }
   .dash { min-height:0; }
   .prod { flex-direction:column; }
   .prod b { min-width:0; justify-content:flex-start; font-size:24px; }
@@ -148,39 +179,46 @@ td.n.fact:hover, .fact:hover { color:#fff; }
   </style>
 </head>
 <body>
-<header>
-  <h1>Производительность склада — за день</h1>
-  <nav id="top-nav">
-    <span id="user-pill"></span>
-    <a id="settings-link" href="settings.html" style="display:none">Настройки</a>
-    <button type="button" id="btn-logout">Выйти</button>
-  </nav>
-  <div class="filters">
-    <div>
-      <label for="wh">Склад</label>
-      <select id="wh">
-        <option value="all">Все склады</option>
-        <option value="ekb">Екатеринбург</option>
-        <option value="msk">Москва</option>
-        <option value="spb">Санкт-Петербург</option>
-        <option value="rst">Ростов</option>
-        <option value="nsk">Новосибирск</option>
-      </select>
-    </div>
-    <div>
-      <label for="day">День</label>
-      <select id="day"></select>
-    </div>
-    <div>
-      <label for="op">Операция</label>
-      <select id="op"></select>
-    </div>
-    <div>
-      <label for="who">Сотрудник</label>
-      <select id="who"></select>
-    </div>
+<header id="page-header">
+  <div class="header-compact" id="header-compact">
+    <button type="button" class="expand-btn" id="header-expand" aria-expanded="false">Фильтры ▾</button>
+    <span class="summary" id="header-summary">Производительность склада</span>
   </div>
-  <p class="cap" id="cap">Сверху — операции за день. Ниже — план и факт по сотруднику. Норма на день и время отгрузки машины задаются в настройках (по каждому складу). Всего сделано — факт за день к моменту выгрузки.</p>
+  <div class="header-body" id="header-body">
+    <h1>Производительность склада — за день</h1>
+    <nav id="top-nav">
+      <span id="user-pill"></span>
+      <a id="settings-link" href="settings.html" style="display:none">Настройки</a>
+      <button type="button" id="btn-logout">Выйти</button>
+    </nav>
+    <div class="filters">
+      <div>
+        <label for="wh">Склад</label>
+        <select id="wh">
+          <option value="all">Все склады</option>
+          <option value="ekb">Екатеринбург</option>
+          <option value="msk">Москва</option>
+          <option value="spb">Санкт-Петербург</option>
+          <option value="rst">Ростов</option>
+          <option value="nsk">Новосибирск</option>
+        </select>
+      </div>
+      <div>
+        <label for="day">День</label>
+        <select id="day"></select>
+      </div>
+      <div>
+        <label for="op">Операция</label>
+        <select id="op"></select>
+      </div>
+      <div>
+        <label for="who">Сотрудник</label>
+        <select id="who"></select>
+      </div>
+    </div>
+    <p class="cap" id="cap">Сверху — операции за день. Ниже — план и факт по сотруднику. Норма на день и время отгрузки машины задаются в настройках (по каждому складу). Всего сделано — факт за день к моменту выгрузки.</p>
+    <button type="button" class="header-collapse-btn" id="header-collapse">Свернуть шапку ▴</button>
+  </div>
 </header>
 <main id="app"></main>
 <div id="dlg" class="dlg" hidden>
@@ -1645,9 +1683,67 @@ for (const id of ["wh", "day", "op", "who"]) {
   document.getElementById(id).addEventListener("change", () => {
     if (id === "wh") fillWho();
     render();
+    updateHeaderSummary();
   });
 }
 render();
+
+(function setupCollapsibleHeader() {
+  const header = document.getElementById("page-header");
+  const expandBtn = document.getElementById("header-expand");
+  const collapseBtn = document.getElementById("header-collapse");
+  if (!header || !expandBtn || !collapseBtn) return;
+  const mq = window.matchMedia("(max-width: 860px)");
+  let lastY = window.scrollY || 0;
+  let pinnedOpen = false;
+
+  function mobile() { return mq.matches; }
+
+  function setCollapsed(on) {
+    if (!mobile()) {
+      header.classList.remove("is-collapsed");
+      expandBtn.setAttribute("aria-expanded", "true");
+      return;
+    }
+    header.classList.toggle("is-collapsed", on);
+    expandBtn.setAttribute("aria-expanded", on ? "false" : "true");
+  }
+
+  window.updateHeaderSummary = function updateHeaderSummary() {
+    const parts = ["wh", "day", "op", "who"].map(id => {
+      const el = document.getElementById(id);
+      if (!el || !el.selectedOptions || !el.selectedOptions[0]) return "";
+      return el.selectedOptions[0].textContent.trim();
+    }).filter(Boolean);
+    const el = document.getElementById("header-summary");
+    if (el) el.textContent = parts.join(" · ");
+  };
+
+  expandBtn.addEventListener("click", () => {
+    pinnedOpen = true;
+    setCollapsed(false);
+  });
+  collapseBtn.addEventListener("click", () => {
+    pinnedOpen = false;
+    setCollapsed(true);
+  });
+
+  window.addEventListener("scroll", () => {
+    if (!mobile()) return;
+    const y = window.scrollY || 0;
+    const goingDown = y > lastY;
+    if (y < 24) {
+      pinnedOpen = false;
+      setCollapsed(false);
+    } else if (goingDown && y - lastY > 8 && !pinnedOpen) {
+      setCollapsed(true);
+    }
+    lastY = y;
+  }, { passive: true });
+
+  mq.addEventListener("change", () => setCollapsed(false));
+  updateHeaderSummary();
+})();
 </script>
 </body>
 </html>

@@ -11,12 +11,14 @@
     }
     * { box-sizing: border-box; }
     body { margin:0; font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
-    header {
+    #page-header {
       padding:12px 14px; padding-top:max(12px, env(safe-area-inset-top));
       border-bottom:1px solid var(--line);
       display:flex; flex-wrap:wrap; gap:10px; align-items:center;
       position:sticky; top:0; background:var(--bg); z-index:5;
     }
+    .header-compact { display:none; }
+    .header-body { display:contents; }
     h1 { margin:0; font-size:17px; font-weight:650; flex:1 1 180px; }
     nav { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     nav a, nav button.linkish {
@@ -69,6 +71,23 @@
       h1 { font-size:16px; flex-basis:100%; }
       nav { width:100%; }
       nav a, nav button.linkish { flex:1 1 auto; justify-content:center; }
+      .header-body {
+        display:flex; flex-wrap:wrap; gap:10px; align-items:center; width:100%;
+      }
+      .header-compact {
+        display:none; width:100%; align-items:center; gap:8px;
+      }
+      .header-compact .summary {
+        flex:1; min-width:0; font-size:13px; color:#c5ccd6;
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      }
+      .header-compact .expand-btn {
+        flex:0 0 auto; min-height:40px; padding:8px 12px; border:1px solid #1e3a5f;
+        border-radius:8px; background:#0f172a; color:#93c5fd; cursor:pointer;
+        font:13px "Segoe UI", system-ui, sans-serif;
+      }
+      #page-header.is-collapsed .header-body { display:none; }
+      #page-header.is-collapsed .header-compact { display:flex; }
     }
   </style>
 </head>
@@ -80,13 +99,20 @@
       throw new Error('auth redirect');
     }
   </script>
-  <header>
-    <h1>Настройки производительности склада</h1>
-    <span class="userpill" id="user-pill">admin</span>
-    <nav>
-      <a href="sample-report.html">← К табло</a>
-      <button type="button" class="linkish" id="btn-logout">Выйти</button>
-    </nav>
+  <header id="page-header">
+    <div class="header-compact">
+      <button type="button" class="expand-btn" id="header-expand">Меню ▾</button>
+      <span class="summary">Настройки склада</span>
+    </div>
+    <div class="header-body" id="header-body">
+      <h1>Настройки производительности склада</h1>
+      <span class="userpill" id="user-pill">admin</span>
+      <nav>
+        <a href="sample-report.html">← К табло</a>
+        <button type="button" class="linkish" id="btn-logout">Выйти</button>
+        <button type="button" class="linkish" id="header-collapse">Свернуть ▴</button>
+      </nav>
+    </div>
   </header>
   <main>
     <div id="flash" class="flash" role="status"></div>
@@ -178,6 +204,38 @@
     };
 
     renderCards();
+
+    (function setupCollapsibleHeader() {
+      const header = document.getElementById('page-header');
+      const expandBtn = document.getElementById('header-expand');
+      const collapseBtn = document.getElementById('header-collapse');
+      if (!header || !expandBtn || !collapseBtn) return;
+      const mq = window.matchMedia('(max-width: 560px)');
+      let lastY = window.scrollY || 0;
+      let pinnedOpen = false;
+      function mobile() { return mq.matches; }
+      function setCollapsed(on) {
+        if (!mobile()) {
+          header.classList.remove('is-collapsed');
+          return;
+        }
+        header.classList.toggle('is-collapsed', on);
+      }
+      expandBtn.addEventListener('click', () => { pinnedOpen = true; setCollapsed(false); });
+      collapseBtn.addEventListener('click', () => { pinnedOpen = false; setCollapsed(true); });
+      window.addEventListener('scroll', () => {
+        if (!mobile()) return;
+        const y = window.scrollY || 0;
+        if (y < 24) {
+          pinnedOpen = false;
+          setCollapsed(false);
+        } else if (y > lastY + 8 && !pinnedOpen) {
+          setCollapsed(true);
+        }
+        lastY = y;
+      }, { passive: true });
+      mq.addEventListener('change', () => setCollapsed(false));
+    })();
   </script>
 </body>
 </html>
