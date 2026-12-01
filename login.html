@@ -62,11 +62,11 @@
       <div><strong>user</strong> / user — только табло</div>
     </div>
   </div>
-  <script src="productivity-settings.js?v=20261201c"></script>
+  <script src="productivity-settings.js?v=20261201d"></script>
   <script>
     const S = window.WhProductivitySettings;
     const params = new URLSearchParams(location.search);
-    let next = params.get('next') || 'sample-report.html?v=20261201c';
+    let next = params.get('next') || 'sample-report.html?v=20261201d';
     if (next === 'settings.html' && S.isAuthenticated() && !S.isAdmin()) {
       next = 'sample-report.html';
     }

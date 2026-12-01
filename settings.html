@@ -93,7 +93,7 @@
   </style>
 </head>
 <body>
-  <script src="productivity-settings.js?v=20261201c"></script>
+  <script src="productivity-settings.js?v=20261201d"></script>
   <script>
     if (!window.WhProductivitySettings.requireAuth('login.html', { adminOnly: true })) {
       document.write('');
@@ -121,9 +121,10 @@
     <section class="card">
       <h2>Цели: склад × процесс</h2>
       <p class="muted">
-        Для каждого склада задайте <strong>норму на день (шт)</strong> по процессам:
-        отбор, упаковка, приёмка возвратов, отгрузка.
-        <strong>Время отгрузки машины</strong> — одно на склад (до HH:MM).
+        Для каждого склада задайте <strong>норму на день</strong> по процессам:
+        приёмка, отбор с приёмки, отбор с хранения, размещение, упаковка, приёмка возвратов
+        (для 1С — по строкам, для WA — по шт).
+        <strong>Время отгрузки машины</strong> — одно на склад (до HH:MM); саму отгрузку в табло не считаем.
       </p>
       <div class="wh-grid" id="wh-cards"></div>
       <div class="actions">
@@ -152,7 +153,7 @@
         const row = settings.warehouses[wh.id];
         const fields = S.PROCESSES.map(p =>
           `<div class="field">
-            <label for="n-${wh.id}-${p.id}">${p.name}, шт</label>
+            <label for="n-${wh.id}-${p.id}">${p.name}</label>
             <input id="n-${wh.id}-${p.id}" type="number" min="1" step="1" inputmode="numeric"
               data-wh="${wh.id}" data-op="${p.id}" value="${row.norms[p.id]}">
           </div>`

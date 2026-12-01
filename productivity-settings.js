@@ -22,10 +22,12 @@
   ];
 
   const PROCESSES = [
-    { id: 'otbor', name: 'Отбор' },
+    { id: 'priem', name: 'Приёмка' },
+    { id: 'otbor_priem', name: 'Отбор с приёмки' },
+    { id: 'otbor_store', name: 'Отбор с хранения' },
+    { id: 'place', name: 'Размещение' },
     { id: 'pack', name: 'Упаковка' },
     { id: 'ret_wa', name: 'Приёмка возвратов' },
-    { id: 'ship', name: 'Отгрузка' },
   ];
 
   const DEFAULTS = {
@@ -50,6 +52,14 @@
       for (const p of PROCESSES) {
         const v = Number(src.norms[p.id]);
         if (Number.isFinite(v) && v > 0) norms[p.id] = Math.round(v);
+      }
+      // legacy v1/v2 keys from previous board
+      const legacyOtbor = Number(src.norms.otbor);
+      if (Number.isFinite(legacyOtbor) && legacyOtbor > 0) {
+        if (!Number(src.norms.otbor_priem)) norms.otbor_priem = Math.round(legacyOtbor);
+        if (!Number(src.norms.otbor_store)) norms.otbor_store = Math.round(legacyOtbor);
+        if (!Number(src.norms.priem)) norms.priem = Math.round(legacyOtbor);
+        if (!Number(src.norms.place)) norms.place = Math.round(legacyOtbor);
       }
     }
     return {
@@ -109,7 +119,7 @@
   }
 
   function normForWarehouse(whId) {
-    return normFor(whId, 'otbor');
+    return normFor(whId, 'priem');
   }
 
   function shipByForWarehouse(whId) {
