@@ -5,72 +5,93 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>Настройки — производительность склада</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg:#f4f6f8; --panel:#ffffff; --line:#d8dee6; --muted:#5b6573;
-      --text:#1a2332; --goal:#16a34a; --bad:#dc2626; --accent:#2563eb;
-      --soft:#eef2f7; --nav:#eff6ff; --nav-border:#bfdbfe; --nav-text:#1d4ed8;
+:root {
+      --bg:#eef3f1; --panel:#ffffff; --line:#d5e0db; --muted:#5f6f68;
+      --text:#14201c; --goal:#0f9f6e; --bad:#c2410c; --accent:#0f766e;
+      --soft:#e7efeb; --nav:#ecfdf8; --nav-border:#99f6e4; --nav-text:#0f766e;
+      --font:"Outfit", "Segoe UI", sans-serif;
+      --shadow:0 10px 30px rgba(20,32,28,.07);
     }
     * { box-sizing: border-box; }
-    body { margin:0; font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg); }
+    html { color-scheme: light; }
+    body {
+      margin:0; font:15px/1.45 var(--font); color:var(--text);
+      background:
+        radial-gradient(1000px 420px at 0% 0%, #d9f3ea 0%, transparent 55%),
+        linear-gradient(180deg, #f7faf8, #eef3f1);
+    }
     #page-header {
-      padding:12px 14px; padding-top:max(12px, env(safe-area-inset-top));
-      border-bottom:1px solid var(--line);
+      padding:14px 16px; padding-top:max(14px, env(safe-area-inset-top));
+      border-bottom:1px solid rgba(213,224,219,.9);
       display:flex; flex-wrap:wrap; gap:10px; align-items:center;
-      position:sticky; top:0; background:var(--bg); z-index:5;
+      position:sticky; top:0; z-index:5;
+      background:rgba(247,250,248,.84); backdrop-filter:blur(14px);
     }
     .header-compact { display:none; }
     .header-body { display:contents; }
-    h1 { margin:0; font-size:17px; font-weight:650; flex:1 1 180px; }
+    h1 { margin:0; font-size:22px; font-weight:750; flex:1 1 180px; letter-spacing:-.03em; }
     nav { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     nav a, nav button.linkish {
       color:var(--nav-text); text-decoration:none; font-size:13px;
-      padding:10px 12px; border:1px solid var(--nav-border); border-radius:6px; background:var(--nav);
-      cursor:pointer; font:13px "Segoe UI", system-ui, sans-serif;
-      min-height:44px; display:inline-flex; align-items:center;
+      padding:10px 14px; border:1px solid var(--nav-border); border-radius:999px; background:var(--nav);
+      cursor:pointer; font:600 13px var(--font);
+      min-height:42px; display:inline-flex; align-items:center;
+      transition:background .15s ease, transform .15s ease;
     }
-    nav a:hover, nav button.linkish:hover { background:#dbeafe; }
-    main { padding:14px 14px max(40px, env(safe-area-inset-bottom)); max-width:1180px; }
+    nav a:hover, nav button.linkish:hover { background:#ccfbf1; transform:translateY(-1px); }
+    main { padding:18px 16px max(40px, env(safe-area-inset-bottom)); max-width:1180px; }
     .card {
-      background:var(--panel); border:1px solid var(--line); border-radius:10px;
-      padding:14px; margin-bottom:14px;
+      background:rgba(255,255,255,.92); border:1px solid var(--line); border-radius:18px;
+      padding:18px; margin-bottom:16px; box-shadow:var(--shadow);
     }
-    .card h2 { margin:0 0 10px; font-size:15px; }
-    .muted { color:var(--muted); font-size:13px; margin:0 0 12px; }
-    .wh-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
+    .card h2 { margin:0 0 8px; font-size:18px; letter-spacing:-.02em; }
+    .muted { color:var(--muted); font-size:13.5px; margin:0 0 14px; line-height:1.5; }
+    .wh-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:14px; }
     .wh-card {
-      background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px;
+      background:linear-gradient(180deg, #f8fbf9, #eef5f1); border:1px solid var(--line);
+      border-radius:16px; padding:14px; transition:transform .15s ease, box-shadow .15s ease;
     }
-    .wh-card h3 { margin:0 0 10px; font-size:15px; font-weight:700; }
+    .wh-card:hover { transform:translateY(-1px); box-shadow:var(--shadow); }
+    .wh-card h3 { margin:0 0 12px; font-size:16px; font-weight:700; }
     .field { margin-bottom:10px; }
     .field:last-child { margin-bottom:0; }
     .field label {
-      display:block; font-size:11px; color:var(--muted); letter-spacing:.03em;
-      text-transform:uppercase; margin:0 0 4px;
+      display:block; font-size:11px; color:var(--muted); letter-spacing:.06em;
+      text-transform:uppercase; margin:0 0 6px; font-weight:600;
     }
     input[type="number"], input[type="time"] {
-      width:100%; font:16px "Segoe UI", sans-serif; padding:10px 12px;
-      border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:var(--text);
-      min-height:44px;
+      width:100%; font:500 16px var(--font); padding:11px 12px;
+      border:1px solid #c9d6d0; border-radius:12px; background:#fff; color:var(--text);
+      min-height:46px; transition:border-color .15s ease, box-shadow .15s ease;
     }
-    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    input:focus {
+      outline:none; border-color:#5eead4; box-shadow:0 0 0 3px rgba(15,118,110,.15);
+    }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
     button {
-      font:14px "Segoe UI", sans-serif; padding:12px 16px; border-radius:6px; border:0; cursor:pointer;
-      min-height:44px;
+      font:600 14px var(--font); padding:12px 16px; border-radius:12px; border:0; cursor:pointer;
+      min-height:46px;
     }
-    button.primary { background:var(--accent); color:#fff; font-weight:600; flex:1 1 140px; }
+    button.primary {
+      background:linear-gradient(180deg, #14b8a6, #0f766e); color:#fff; font-weight:700;
+      flex:1 1 140px; box-shadow:0 10px 22px rgba(15,118,110,.22);
+    }
     button.ghost { background:var(--soft); color:var(--text); flex:1 1 140px; border:1px solid var(--line); }
     .flash {
-      display:none; margin:0 0 12px; padding:10px 12px; border-radius:8px;
-      background:#dcfce7; color:#166534; border:1px solid #86efac;
+      display:none; margin:0 0 12px; padding:12px 14px; border-radius:12px;
+      background:#d1fae5; color:#065f46; border:1px solid #6ee7b7;
     }
     .flash.show { display:block; }
     .userpill {
-      font-size:12px; color:#166534; background:#dcfce7; border:1px solid #86efac;
-      border-radius:999px; padding:6px 10px;
+      font-size:12px; color:#065f46; background:#d1fae5; border:1px solid #6ee7b7;
+      border-radius:999px; padding:7px 12px; font-weight:600;
     }
     @media (max-width:560px) {
-      h1 { font-size:16px; flex-basis:100%; }
+      h1 { font-size:18px; flex-basis:100%; }
       nav { width:100%; }
       nav a, nav button.linkish { flex:1 1 auto; justify-content:center; }
       .header-body {
@@ -85,16 +106,16 @@
       }
       .header-compact .expand-btn {
         flex:0 0 auto; min-height:40px; padding:8px 12px; border:1px solid var(--nav-border);
-        border-radius:8px; background:var(--nav); color:var(--nav-text); cursor:pointer;
-        font:13px "Segoe UI", system-ui, sans-serif;
+        border-radius:999px; background:var(--nav); color:var(--nav-text); cursor:pointer;
+        font:600 13px var(--font);
       }
       #page-header.is-collapsed .header-body { display:none; }
       #page-header.is-collapsed .header-compact { display:flex; }
     }
-  </style>
+</style>
 </head>
 <body>
-  <script src="productivity-settings.js?v=20261201g"></script>
+  <script src="productivity-settings.js?v=20261201h"></script>
   <script>
     if (!window.WhProductivitySettings.requireAuth('login.html', { adminOnly: true })) {
       document.write('');
@@ -110,7 +131,7 @@
       <h1>Настройки производительности склада</h1>
       <span class="userpill" id="user-pill">admin</span>
       <nav>
-        <a href="sample-report.html?v=20261201g">← К табло</a>
+        <a href="sample-report.html?v=20261201h">← К табло</a>
         <button type="button" class="linkish" id="btn-logout">Выйти</button>
         <button type="button" class="linkish" id="header-collapse">Свернуть ▴</button>
       </nav>

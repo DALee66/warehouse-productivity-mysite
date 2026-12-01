@@ -1,69 +1,124 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>Вход — производительность склада</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
   <style>
     :root {
-      --bg:#f4f6f8; --panel:#ffffff; --line:#d8dee6; --muted:#5b6573;
-      --text:#1a2332; --accent:#2563eb; --bad:#dc2626;
+      --bg:#eef3f1; --panel:#ffffff; --line:#d5e0db; --muted:#5f6f68;
+      --text:#14201c; --accent:#0f766e; --bad:#c2410c;
+      --font:"Outfit", "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
+    html { color-scheme: light; }
     body {
-      margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center;
-      font:14px/1.4 "Segoe UI", system-ui, sans-serif; color:var(--text); background:var(--bg);
-      padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+      margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center;
+      font:15px/1.45 var(--font); color:var(--text);
+      padding:max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(900px 420px at 12% 8%, #cfeedf 0%, transparent 55%),
+        radial-gradient(700px 380px at 90% 0%, #dbeafe 0%, transparent 50%),
+        linear-gradient(165deg, #f8fbf9, #e8f0ec 55%, #e7eef8);
+    }
+    body::before {
+      content:""; position:fixed; inset:0; pointer-events:none; opacity:.4;
+      background-image:
+        linear-gradient(rgba(15,118,110,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15,118,110,.05) 1px, transparent 1px);
+      background-size:32px 32px;
+    }
+    .shell {
+      position:relative; z-index:1; width:min(100%, 420px);
+      animation:rise .5s cubic-bezier(.2,.8,.2,1) both;
+    }
+    @keyframes rise {
+      from { opacity:0; transform:translateY(14px) scale(.985); }
+      to { opacity:1; transform:none; }
+    }
+    .brand {
+      margin:0 0 18px; text-align:center;
+    }
+    .brand .mark {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:44px; height:44px; border-radius:14px; margin-bottom:12px;
+      background:linear-gradient(145deg, #14b8a6, #0f766e);
+      color:#ecfdf8; font-weight:800; letter-spacing:-.04em; font-size:18px;
+      box-shadow:0 10px 24px rgba(15,118,110,.28);
+    }
+    .brand h1 {
+      margin:0; font-size:28px; font-weight:750; letter-spacing:-.04em; line-height:1.1;
+    }
+    .brand p {
+      margin:8px 0 0; color:var(--muted); font-size:14px;
     }
     .card {
-      width:100%; max-width:400px; background:var(--panel); border:1px solid var(--line);
-      border-radius:12px; padding:22px 20px 20px;
-      box-shadow:0 8px 24px #0f172a14;
+      width:100%; background:rgba(255,255,255,.86); border:1px solid rgba(213,224,219,.95);
+      border-radius:20px; padding:24px 22px 20px;
+      box-shadow:0 18px 50px rgba(20,32,28,.1);
+      backdrop-filter:blur(10px);
     }
-    h1 { margin:0 0 6px; font-size:18px; font-weight:650; }
-    .muted { color:var(--muted); font-size:13px; margin:0 0 18px; }
-    label { display:block; font-size:11px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; margin:0 0 4px; }
+    label {
+      display:block; font-size:11px; color:var(--muted); letter-spacing:.08em;
+      text-transform:uppercase; margin:0 0 6px; font-weight:600;
+    }
     input {
-      width:100%; font:16px "Segoe UI", sans-serif; padding:12px; margin-bottom:12px;
-      border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:var(--text);
-      min-height:44px;
+      width:100%; font:500 16px var(--font); padding:12px 14px; margin-bottom:14px;
+      border:1px solid #c9d6d0; border-radius:12px; background:#fff; color:var(--text);
+      min-height:48px; transition:border-color .15s ease, box-shadow .15s ease;
+    }
+    input:focus {
+      outline:none; border-color:#5eead4; box-shadow:0 0 0 3px rgba(15,118,110,.16);
     }
     button {
-      width:100%; margin-top:6px; font:16px "Segoe UI", sans-serif; font-weight:600;
-      padding:12px 14px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer;
-      min-height:48px;
+      width:100%; margin-top:4px; font:700 16px var(--font);
+      padding:13px 14px; border:0; border-radius:12px;
+      background:linear-gradient(180deg, #14b8a6, #0f766e); color:#fff; cursor:pointer;
+      min-height:50px; box-shadow:0 10px 22px rgba(15,118,110,.28);
+      transition:transform .15s ease, filter .15s ease;
     }
-    button:hover { filter:brightness(1.08); }
+    button:hover { filter:brightness(1.05); transform:translateY(-1px); }
+    button:active { transform:translateY(0); }
     .err {
-      display:none; margin:0 0 12px; padding:8px 10px; border-radius:8px;
-      background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:13px;
+      display:none; margin:0 0 12px; padding:10px 12px; border-radius:12px;
+      background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; font-size:13px;
     }
-    .err.show { display:block; }
+    .err.show { display:block; animation:rise .25s ease both; }
     .hint {
-      margin-top:14px; padding-top:12px; border-top:1px solid var(--line);
-      color:var(--muted); font-size:12px; line-height:1.5;
+      margin-top:16px; padding-top:14px; border-top:1px solid var(--line);
+      color:var(--muted); font-size:12.5px; line-height:1.55;
     }
+    .hint strong { color:var(--text); }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Вход</h1>
-    <p class="muted">Доступ к табло и настройкам производительности склада</p>
-    <div id="err" class="err" role="alert">Неверный логин или пароль</div>
-    <form id="form" autocomplete="on">
-      <label for="login">Логин</label>
-      <input id="login" name="username" type="text" required autofocus>
-      <label for="password">Пароль</label>
-      <input id="password" name="password" type="password" required>
-      <button type="submit">Войти</button>
-    </form>
-    <div class="hint">
-      <div><strong>admin</strong> / admin — табло и настройки</div>
-      <div><strong>user</strong> / user — только табло</div>
+  <div class="shell">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">W</div>
+      <h1>Склад в цифрах</h1>
+      <p>Табло производительности за смену</p>
+    </div>
+    <div class="card">
+      <div id="err" class="err" role="alert">Неверный логин или пароль</div>
+      <form id="form" autocomplete="on">
+        <label for="login">Логин</label>
+        <input id="login" name="username" type="text" required autofocus>
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" required>
+        <button type="submit">Войти</button>
+      </form>
+      <div class="hint">
+        <div><strong>admin</strong> / admin — табло и настройки</div>
+        <div><strong>user</strong> / user — только табло</div>
+      </div>
     </div>
   </div>
-  <script src="productivity-settings.js?v=20261201g"></script>
+  <script src="productivity-settings.js?v=20261201h"></script>
   <script>
     const S = window.WhProductivitySettings;
     const params = new URLSearchParams(location.search);
